@@ -69,6 +69,15 @@ public sealed class RefreshTokenService(
 
     private async Task RevokeAllAsync(Guid userId, DateTime now, CancellationToken ct)
     {
+        // Relational fast path: one UPDATE instead of materializing/tracking every active token.
+        if (((DbContext)context).Database.IsRelational())
+        {
+            await context.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAtUtc == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), ct);
+            return;
+        }
+
         var active = await context.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAtUtc == null).ToListAsync(ct);
         foreach (var token in active)
         {

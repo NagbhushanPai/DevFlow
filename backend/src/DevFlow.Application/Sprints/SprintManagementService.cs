@@ -6,6 +6,7 @@ using DevFlow.Domain.Entities;
 using DevFlow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace DevFlow.Application.Sprints;
 
 public sealed record SprintDto(
@@ -115,10 +116,19 @@ public sealed class SprintManagementService(IApplicationDbContext context, IProj
         }
 
         // Return the sprint's issues to the backlog before deleting it (the FK is NO ACTION).
-        var issues = await context.Issues.Where(issue => issue.SprintId == id).ToListAsync(ct);
-        foreach (var issue in issues)
+        if (((DbContext)context).Database.IsRelational())
         {
-            issue.SprintId = null;
+            await context.Issues
+                .Where(issue => issue.SprintId == id)
+                .ExecuteUpdateAsync(s => s.SetProperty(issue => issue.SprintId, (Guid?)null), ct);
+        }
+        else
+        {
+            var issues = await context.Issues.Where(issue => issue.SprintId == id).ToListAsync(ct);
+            foreach (var issue in issues)
+            {
+                issue.SprintId = null;
+            }
         }
 
         context.Sprints.Remove(sprint);

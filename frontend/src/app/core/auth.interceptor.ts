@@ -3,8 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
-
-const isAuthEndpoint = (url: string) => url.startsWith('/api/auth/');
+import { isApiUrl, isAuthUrl } from './environment';
 
 const withToken = (request: HttpRequest<unknown>, token: string | null) =>
   token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request;
@@ -14,7 +13,7 @@ const withToken = (request: HttpRequest<unknown>, token: string | null) =>
  * HttpOnly cookie and retries; if that fails too, the user is sent to the login page.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!request.url.startsWith('/api/') || isAuthEndpoint(request.url)) {
+  if (!isApiUrl(request.url) || isAuthUrl(request.url)) {
     return next(request);
   }
 

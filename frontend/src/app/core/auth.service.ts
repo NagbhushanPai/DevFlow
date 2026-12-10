@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, finalize, firstValueFrom, map, of, shareReplay, tap, throwError } from 'rxjs';
+import { environment } from './environment';
 import { AuthResponse } from './models';
 
 /** Refresh this long before the access token expires. */
@@ -37,18 +38,18 @@ export class AuthService implements OnDestroy {
   }
 
   login(email: string, password: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>('/api/auth/login', { email, password }).pipe(tap(result => this.setSession(result)));
+    return this.http.post<AuthResponse>(`${environment.apiBaseUrl}/auth/login`, { email, password }).pipe(tap(result => this.setSession(result)));
   }
 
   register(firstName: string, lastName: string, email: string, password: string): Observable<AuthResponse> {
     return this.http
-      .post<AuthResponse>('/api/auth/register', { firstName, lastName, email, password })
+      .post<AuthResponse>(`${environment.apiBaseUrl}/auth/register`, { firstName, lastName, email, password })
       .pipe(tap(result => this.setSession(result)));
   }
 
   /** Exchanges the refresh cookie for a new access token. Concurrent callers share one request. */
   refresh(): Observable<AuthResponse> {
-    this.refreshInFlight ??= this.http.post<AuthResponse>('/api/auth/refresh', {}).pipe(
+    this.refreshInFlight ??= this.http.post<AuthResponse>(`${environment.apiBaseUrl}/auth/refresh`, {}).pipe(
       tap(result => this.setSession(result)),
       catchError(error => {
         this.clear();
@@ -79,7 +80,7 @@ export class AuthService implements OnDestroy {
   }
 
   logout(): void {
-    this.http.post('/api/auth/logout', {}).pipe(catchError(() => of(null))).subscribe();
+    this.http.post(`${environment.apiBaseUrl}/auth/logout`, {}).pipe(catchError(() => of(null))).subscribe();
     this.clear();
     void this.router.navigate(['/login']);
   }

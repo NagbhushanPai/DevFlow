@@ -134,7 +134,14 @@ public sealed class IssueManagementService(
     {
         var issue = await FindIssueAsync(issueId, ct);
         await authorization.RequireRoleAsync(issue.ProjectId, ProjectMemberRole.Viewer, ct);
-        return ToDto(issue);
+
+        // Detach the tracked issue loaded for the auth check; this is a read-only projection.
+        context.ChangeTracker.Clear();
+        return await context.Issues
+            .Where(i => i.Id == issueId)
+            .Select(ToDtoExpression)
+            .SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Issue was not found.");
     }
 
     public async Task<IssueDto> CreateIssueAsync(Guid projectId, IssueInput input, CancellationToken ct)

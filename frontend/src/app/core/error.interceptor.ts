@@ -1,6 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
+import { isAuthUrl } from './environment';
 import { errorMessage } from './problem';
 import { ToastService } from './toast.service';
 
@@ -13,7 +14,7 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
 
   return next(request).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && !request.url.startsWith('/api/auth/')) {
+      if (error instanceof HttpErrorResponse && !isAuthUrl(request.url)) {
         if (error.status === 0) {
           toasts.error('Cannot reach the DevFlow server. Check your connection.');
         } else if (error.status === 403) {

@@ -4,6 +4,7 @@ using DevFlow.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace DevFlow.Infrastructure.Persistence;
@@ -43,6 +44,8 @@ public class ApplicationDbContext
     public DbSet<Notification> Notifications => Set<Notification>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public override ChangeTracker ChangeTracker => base.ChangeTracker;
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     // Organization and Team entities

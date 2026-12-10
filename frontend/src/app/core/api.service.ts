@@ -1,34 +1,36 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { environment, isApiUrl } from './environment';
 
 type QueryValue = string | number | boolean | null | undefined;
 
-/** Thin wrapper around HttpClient that prefixes /api and builds query strings safely. */
+/** Thin wrapper around HttpClient that prefixes the API base and builds query strings safely. */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
+  private readonly base = environment.apiBaseUrl;
 
   get<T>(url: string, query?: Record<string, QueryValue>): Observable<T> {
-    return this.http.get<T>(`/api${url}`, { params: toParams(query) });
+    return this.http.get<T>(`${this.base}${url}`, { params: toParams(query) });
   }
 
   post<T>(url: string, body: unknown = {}): Observable<T> {
-    return this.http.post<T>(`/api${url}`, body);
+    return this.http.post<T>(`${this.base}${url}`, body);
   }
 
   put<T>(url: string, body: unknown = {}): Observable<T> {
-    return this.http.put<T>(`/api${url}`, body);
+    return this.http.put<T>(`${this.base}${url}`, body);
   }
 
   delete<T>(url: string): Observable<T> {
-    return this.http.delete<T>(`/api${url}`);
+    return this.http.delete<T>(`${this.base}${url}`);
   }
 
   /** Downloads an authenticated file (e.g. an attachment) and saves it with the given name. */
   download(url: string, fileName: string): Observable<void> {
     return new Observable<void>(subscriber => {
-      const subscription = this.http.get(url.startsWith('/api') ? url : `/api${url}`, { responseType: 'blob' }).subscribe({
+      const subscription = this.http.get(isApiUrl(url) ? url : `${this.base}${url}`, { responseType: 'blob' }).subscribe({
         next: blob => {
           const objectUrl = URL.createObjectURL(blob);
           const anchor = document.createElement('a');
