@@ -134,16 +134,22 @@ public static class DependencyInjection
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)
     {
-        var redisConnectionString = configuration.GetConnectionString("Redis");
+        // REDIS_CONNECTION_STRING (Upstash, rediss:// TLS) wins over ConnectionStrings:Redis.
+        // Unset in both places = in-memory fallback (local dev without the redis profile).
+        // NOTE: no SignalR backplane — this cache is API-local state only; horizontal scale-out
+        // would require a Redis backplane for hubs (single-instance deployment assumed).
+        var redisConnectionString = configuration["REDIS_CONNECTION_STRING"]
+                                    ?? configuration.GetConnectionString("Redis");
         if (string.IsNullOrWhiteSpace(redisConnectionString))
         {
             services.AddDistributedMemoryCache();
         }
         else
         {
+            var redisOptions = RedisConnection.Parse(redisConnectionString);
             services.AddStackExchangeRedisCache(options =>
             {
-                options.Configuration = redisConnectionString;
+                options.ConfigurationOptions = redisOptions;
                 options.InstanceName = "devflow:";
             });
         }
