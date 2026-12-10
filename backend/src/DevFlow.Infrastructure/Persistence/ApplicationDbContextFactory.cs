@@ -17,7 +17,7 @@ public sealed class ApplicationDbContextFactory : IDesignTimeDbContextFactory<Ap
             ?? "Host=localhost;Port=5432;Database=devflow_design;Username=postgres;Password=postgres";
 
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(connectionString)
+            .UseNpgsql(PostgresConnectionString.Normalize(connectionString))
             .Options;
 
         return new ApplicationDbContext(options);
