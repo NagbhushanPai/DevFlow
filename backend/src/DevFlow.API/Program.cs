@@ -70,7 +70,9 @@ var app = builder.Build();
 // `dotnet DevFlow.API.dll --migrate` applies migrations + seeds once and exits. Use it as a one-shot
 // job (see docker-compose "migrate" service) instead of migrating from every API replica on startup.
 var migrateOnly = args.Contains("--migrate");
-var applyMigrationsOnStartup = builder.Configuration.GetValue<bool>("Database:ApplyMigrations");
+// RUN_MIGRATIONS=true is the platform-friendly alias (Render/Neon deploys) for Database:ApplyMigrations.
+var applyMigrationsOnStartup = builder.Configuration.GetValue<bool>("Database:ApplyMigrations")
+                               || builder.Configuration.GetValue<bool>("RUN_MIGRATIONS");
 var seedDemoData = builder.Configuration.GetValue<bool>("Seed:DemoData");
 
 if (migrateOnly)
