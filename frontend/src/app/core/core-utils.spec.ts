@@ -6,6 +6,7 @@ import { authGuard, guestGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { ConfirmService } from './confirm.service';
 import { ISSUE_STATUSES, IssueStatus, ProjectRole, labelOf } from './models';
+import { deriveHubUrl, environment } from './environment';
 import { canManageOrganization, isOrganizationOwner, projectPermissions } from './permissions';
 import { toFormErrors } from './problem';
 
@@ -99,6 +100,22 @@ describe('guards', () => {
     setup(true);
     const result = TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)) as UrlTree;
     expect(TestBed.inject(Router).serializeUrl(result)).toBe('/dashboard');
+  });
+});
+
+describe('environment / deriveHubUrl', () => {
+  it('defaults to same-origin /api with a relative hub URL', () => {
+    expect(environment.apiBaseUrl).toBe('/api');
+    expect(environment.hubUrl).toBe('/hubs/issues');
+  });
+
+  it('derives the hub URL from the API origin for absolute bases', () => {
+    expect(deriveHubUrl('https://devflow-api.onrender.com/api')).toBe('https://devflow-api.onrender.com/hubs/issues');
+    expect(deriveHubUrl('http://localhost:8080/api')).toBe('http://localhost:8080/hubs/issues');
+  });
+
+  it('keeps the hub relative for relative bases', () => {
+    expect(deriveHubUrl('/api')).toBe('/hubs/issues');
   });
 });
 

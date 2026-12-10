@@ -30,6 +30,10 @@ public sealed class IssueEndpointsTests(CustomWebApplicationFactory factory) : I
 
         var page = await client.GetFromJsonAsync<IssuePageResponse>($"/api/projects/{projectId}/issues?search=Updated&status=3&page=1&pageSize=10");
         Assert.Single(page!.Items);
+
+        // Postgres LIKE is case-sensitive; search must stay case-insensitive (ILIKE).
+        var lowerCasePage = await client.GetFromJsonAsync<IssuePageResponse>($"/api/projects/{projectId}/issues?search=updated&page=1&pageSize=10");
+        Assert.Single(lowerCasePage!.Items);
         var delete = await client.DeleteAsync($"/api/issues/{issue.Id}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
     }

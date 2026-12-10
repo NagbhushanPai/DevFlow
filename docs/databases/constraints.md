@@ -1,4 +1,4 @@
-# DevFlow — Database Constraints
+﻿# DevFlow — Database Constraints
 
 ## 1. Overview
 
@@ -12,7 +12,7 @@ Constraints protect:
 * Valid entity states.
 * Business rules.
 
-Some constraints shall be enforced directly by SQL Server.
+Some constraints shall be enforced directly by PostgreSQL.
 
 Others shall be enforced by the Domain and Application layers.
 
@@ -472,10 +472,10 @@ Optimistic concurrency protection shall be introduced where required.
 The Project entity may contain:
 
 ```text
-RowVersion : byte[]
+NextIssueNumber : int
 ```
 
-configured as a SQL Server row version.
+configured as an optimistic-concurrency token on the`NextIssueNumber` property.
 
 ---
 

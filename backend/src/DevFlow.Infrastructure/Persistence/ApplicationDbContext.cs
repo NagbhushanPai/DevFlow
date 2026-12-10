@@ -58,9 +58,9 @@ public class ApplicationDbContext
     public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
 
     /// <summary>
-    /// All timestamps are stored as UTC, but SQL Server's datetime2 has no offset, so EF would materialise them
-    /// with <see cref="DateTimeKind.Unspecified"/> and the API would serialise them without a "Z" — browsers
-    /// then read them as local time. Marking every DateTime as UTC on read fixes this everywhere.
+    /// All timestamps are stored as UTC. This converter normalizes values to UTC on write and marks
+    /// them <see cref="DateTimeKind.Utc"/> on read, so the API always serialises them with a "Z"
+    /// suffix and browsers convert to local time consistently.
     /// </summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

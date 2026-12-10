@@ -1,8 +1,8 @@
-# DevFlow — Enterprise Project & Issue Management Platform
+﻿# DevFlow — Enterprise Project & Issue Management Platform
 
 DevFlow is a full-stack enterprise project and issue management platform designed to help software teams manage organizations, teams, projects, tasks, bugs, sprints, and development workflows.
 
-Inspired by tools such as Jira and Azure DevOps, DevFlow demonstrates the design, development, testing, deployment, and maintenance of a production-style application using the .NET and Angular ecosystem.
+Inspired by tools such as Jira and GitHub Projects, DevFlow demonstrates the design, development, testing, deployment, and maintenance of a production-style application using the .NET and Angular ecosystem.
 
 The project focuses on enterprise software engineering concepts including Clean Architecture, RESTful APIs, role-based authorization, real-time communication, third-party integrations, automated testing, CI/CD, cloud deployment, monitoring, and performance optimization.
 
@@ -29,7 +29,7 @@ The project focuses on enterprise software engineering concepts including Clean 
 - [Performance Optimization](#performance-optimization)
 - [Security](#security)
 - [CI/CD Pipeline](#cicd-pipeline)
-- [Azure Deployment](#azure-deployment)
+- [Free Deployment](#free-deployment)
 - [Development Roadmap](#development-roadmap)
 - [Getting Started](#getting-started)
 - [Environment Configuration](#environment-configuration)
@@ -48,7 +48,7 @@ DevFlow provides development teams with a centralized platform for managing soft
 
 Users can create organizations, manage teams, create projects, track issues and bugs, assign work, organize sprints, collaborate through comments, receive real-time updates, upload attachments, and monitor project progress.
 
-The application is being developed using a modern enterprise technology stack centered around ASP.NET Core, Angular, Microsoft SQL Server, Azure, and automated DevOps workflows.
+The application is being developed using a modern enterprise technology stack centered around ASP.NET Core, Angular, PostgreSQL (Neon), and free-tier cloud services, and automated DevOps workflows.
 
 ---
 
@@ -66,7 +66,7 @@ The primary objectives of DevFlow are to:
 - Apply automated testing strategies.
 - Implement performance optimization techniques.
 - Build automated CI/CD pipelines.
-- Deploy and monitor the application on Microsoft Azure.
+- Deploy the application on free-tier cloud services and monitor it through platform logs and health endpoints.
 - Demonstrate the complete software development lifecycle.
 
 ---
@@ -194,7 +194,7 @@ Features include:
 ## File Management
 
 - Upload issue attachments
-- Store files using Azure Blob Storage
+- Store files using S3-compatible object storage (Cloudflare R2)
 - Download attachments
 - Delete attachments
 - Validate file size and type
@@ -254,7 +254,7 @@ Important system actions will be recorded, including:
 
 ## Database
 
-- Microsoft SQL Server
+- PostgreSQL (Neon)
 
 ## Caching
 
@@ -273,19 +273,19 @@ Important system actions will be recorded, including:
 
 - Vitest through Angular's unit-test builder
 
-## Cloud
+## Cloud (free tier)
 
-- Microsoft Azure
-- Azure App Service
-- Azure SQL Database
-- Azure Blob Storage
-- Azure Application Insights
+- Neon PostgreSQL
+- Render (API and Admin containers)
+- Neon PostgreSQL
+- S3-compatible object storage (Cloudflare R2)
+- Render platform logs
 
 ## DevOps
 
 - Git
 - GitHub
-- GitHub Actions / Azure DevOps Pipelines
+- GitHub Actions
 - Docker
 - Docker Compose
 
@@ -336,8 +336,8 @@ DevFlow follows a layered Clean Architecture approach.
                          ┌──────────────────────┐
                          │ Infrastructure Layer │
                          │ EF Core              │
-                         │ SQL Server           │
-                         │ Azure Storage        │
+                         │ PostgreSQL           │
+                         │ R2 object storage        │
                          │ Email Services       │
                          │ Caching              │
                          └──────────────────────┘
@@ -437,9 +437,9 @@ Contains implementations of external services.
 Responsibilities:
 
 - Entity Framework Core
-- SQL Server
+- PostgreSQL (Neon)
 - Repository implementations
-- Azure Blob Storage
+- S3-compatible object storage (Cloudflare R2)
 - Email services
 - Redis
 - External APIs
@@ -793,7 +793,7 @@ Use cases include:
 
 DevFlow will integrate with external services.
 
-## Azure Blob Storage
+## S3-compatible object storage (Cloudflare R2)
 
 Used for:
 
@@ -966,8 +966,8 @@ The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `mai
 and pull requests. It restores, builds, and tests the backend, then installs
 frontend dependencies, runs Angular tests, and builds the production frontend.
 
-The workflow currently provides continuous integration. Docker image publishing,
-Azure deployment, and deployment verification are planned follow-up work.
+The workflow provides continuous integration only. Production deployment is manual
+through the Render and Vercel dashboards; see `docs/runbooks/free-deployment.md`.
 
 ```text
 Developer Push
@@ -999,40 +999,32 @@ CI result
 
 ---
 
-# Azure Deployment (Planned)
+# Free Deployment
 
-Azure deployment is not yet automated. The intended production infrastructure is:
+Production runs entirely on free tiers with no paid cloud dependency:
 
 ```text
-Angular Frontend
+Angular Frontend (Vercel)
         │
+        │ HTTPS / REST / SignalR (access_token)
         ▼
-Azure Static Web Apps
+ASP.NET Core API + Admin (Render Docker web services)
         │
-        ▼
-ASP.NET Core API
-        │
-        ▼
-Azure App Service
-        │
-        ├──────────────┐
-        ▼              ▼
-    Azure SQL     Azure Blob Storage
-        │
-        ▼
-Application Insights
+        ├──────────────┬──────────────────┐
+        ▼              ▼                  ▼
+Neon PostgreSQL   Cloudflare R2     Upstash Redis (optional)
 ```
 
-Azure services used:
+Services used:
 
-- Azure App Service
-- Azure SQL Database
-- Azure Blob Storage
-- Azure Application Insights
-- Azure health monitoring
+- Vercel — static Angular frontend
+- Render — API and Admin Docker web services (free plan, `$PORT`, `/health`)
+- Neon — PostgreSQL database (pooled runtime endpoint; direct endpoint for migrations)
+- Cloudflare R2 — private S3-compatible attachment storage
+- Upstash Redis — optional TLS cache; unset falls back to in-memory cache
 
-Deployment manifests, Application Insights wiring, and CI/CD deployment stages
-remain to be added.
+See `docs/runbooks/free-deployment.md` for environment variables, deploy order,
+Neon migration commands, cold-start caveats, and rollback.
 
 ---
 
@@ -1045,12 +1037,11 @@ remain to be added.
 ## Run a local demo with Docker
 
 The repository includes a complete Docker Compose demo stack: Angular (nginx), the
-ASP.NET Core API, the Admin portal, SQL Server, Redis and Azurite (local Azure Blob
-Storage). A one-shot `migrate` service applies EF Core migrations and seeds data before
-the API starts, so the API itself never migrates and can safely run as several replicas.
+ASP.NET Core API, the Admin portal, PostgreSQL, optional Redis, and local-disk attachment
+storage. A one-shot `migrate` service applies EF Core migrations and seeds data before
+the API starts, so the API itself never migrates on boot by default.
 
-1. Copy `.env.example` to `.env` and fill in every value. The SQL Server password must
-   satisfy SQL Server complexity requirements and the JWT secret must be at least
+1. Copy `.env.example` to `.env` and fill in every value. The JWT secret must be at least
    32 characters (the API refuses to start otherwise).
 2. Start the stack:
 
@@ -1075,7 +1066,7 @@ Stop the stack with:
 docker compose down
 ```
 
-Add `-v` only when you intentionally want to delete the local SQL Server data.
+Add `-v` only when you intentionally want to delete the local PostgreSQL data and uploaded files.
 
 ## Prerequisites
 
@@ -1084,7 +1075,7 @@ Install the following tools:
 - .NET SDK
 - Node.js
 - Angular CLI
-- Microsoft SQL Server
+- PostgreSQL (Neon)
 - Git
 - Docker Desktop
 - Visual Studio or Visual Studio Code
@@ -1115,15 +1106,17 @@ Restore dependencies:
 dotnet restore
 ```
 
-Start SQL Server, Redis and Azurite (bound to 127.0.0.1):
+Start PostgreSQL (and optionally Redis) bound to 127.0.0.1:
 
 ```bash
-docker compose up -d sql redis azurite
+docker compose up -d db
+docker compose --profile redis up -d redis
 ```
 
-Configure secrets with `dotnet user-secrets` in `src/DevFlow.API` (connection strings,
-`JwtSettings:Secret`, `AzureStorage:ConnectionString=UseDevelopmentStorage=true`), and set
-`Database:ApplyMigrations=true` / `Seed:DemoData=true` for local development. Then run:
+Configure secrets with `dotnet user-secrets` in `src/DevFlow.API` (PostgreSQL connection
+string and `JwtSettings:Secret`), and set `Database:ApplyMigrations=true` /
+`Seed:DemoData=true` for local development. Local attachment storage uses disk by default;
+set `Storage__LocalPath` only if you need a non-default folder. Then run:
 
 ```bash
 dotnet run --project src/DevFlow.API --launch-profile http
@@ -1169,20 +1162,26 @@ Example backend configuration:
 
 ```text
 ConnectionStrings__DefaultConnection
-ConnectionStrings__Redis
+ConnectionStrings__Redis (legacy/local) or REDIS_CONNECTION_STRING (Upstash)
 JwtSettings__Secret
 JwtSettings__Issuer
 JwtSettings__Audience
 JwtSettings__ExpirationInMinutes
 JwtSettings__RefreshTokenExpirationInDays
-Database__ApplyMigrations
+Database__ApplyMigrations (or RUN_MIGRATIONS)
 Seed__DemoData
 HttpsRedirection__Enabled
 ForwardedHeaders__Enabled
 RateLimiting__PermitLimitPerMinute
 RateLimiting__AuthPermitLimitPerMinute
-AzureStorage__ConnectionString
-AzureStorage__ContainerName
+CORS_ALLOWED_ORIGINS
+Cookies__CrossSite
+Storage__Endpoint
+Storage__AccessKey
+Storage__SecretKey
+Storage__Bucket
+Storage__Region
+Storage__LocalPath
 EmailSettings__Host
 EmailSettings__Port
 EmailSettings__Username
@@ -1192,7 +1191,7 @@ EmailSettings__FromName
 GitHub__Token
 ```
 
-Use environment variables, development secrets, or Azure configuration services to manage sensitive values.
+Use environment variables or platform secret settings. Never commit secrets.
 
 ---
 
@@ -1204,16 +1203,15 @@ docker compose up --build
 
 The Compose environment starts:
 
-- SQL Server on `127.0.0.1:1433`
-- Redis (password protected) on `127.0.0.1:6379`
-- Azurite blob storage on `127.0.0.1:10000`
+- PostgreSQL on `127.0.0.1:5432` (override with `DEVFLOW_PG_PORT`)
+- Redis only with `--profile redis` on `127.0.0.1:6379` (override with `DEVFLOW_REDIS_PORT`)
 - `migrate` one-shot job (migrations + seeding)
 - ASP.NET Core API on port `8080`
 - Admin portal on port `8081`
-- Angular/Nginx frontend on port `4200`
+- Angular/Nginx frontend on port `4200` (local Compose only; production is Vercel)
+- Local attachment files in the `devflow-files` volume mounted at `/data/attachments`
 
-The API uses the Redis service when running through Compose and falls back to
-ASP.NET Core distributed memory cache when no Redis connection string is configured.
+Redis is optional locally. Without it, the API uses ASP.NET Core distributed memory cache.
 
 Stop the services with:
 
@@ -1249,7 +1247,7 @@ Implemented capabilities include:
 - Organizations, teams, projects, issues, comments, and activity history
 - Sprints and Kanban board
 - SignalR realtime issue/comment/notification events
-- Azure Blob Storage, email, and GitHub integrations
+- S3-compatible object storage (Cloudflare R2), email, and GitHub integrations
 - Redis-compatible distributed caching with local fallback
 - Rate limiting and persisted audit logging
 - Angular frontend tests and backend unit/integration tests
@@ -1259,9 +1257,8 @@ Implemented capabilities include:
 
 Remaining roadmap work includes:
 
-- Query-performance benchmarking and optimization
-- Automated Docker publishing and Azure deployment
-- Azure SQL, Blob Storage, Application Insights, and production health monitoring
+- Query-performance benchmarking and broader optimization coverage
+- Provisioning and verifying the free-tier production deployment (see `docs/runbooks/free-deployment.md`)
 - Additional frontend and integration coverage
 
 The project is under active development.
@@ -1357,6 +1354,6 @@ Software Engineer | Full-Stack Development | Machine Learning
 
 # Acknowledgements
 
-DevFlow is inspired by modern project management and software development platforms such as Jira and Azure DevOps.
+DevFlow is inspired by modern project management and software development platforms such as Jira and GitHub Projects.
 
 The project is being developed as a practical demonstration of enterprise full-stack software engineering using the .NET and Angular ecosystem.

@@ -1,8 +1,8 @@
-# DevFlow — Database Index Strategy
+﻿# DevFlow — Database Index Strategy
 
 ## 1. Overview
 
-This document defines the initial indexing strategy for the DevFlow SQL Server database.
+This document defines the initial indexing strategy for the DevFlow PostgreSQL database.
 
 Indexes shall be introduced based on:
 
@@ -411,7 +411,7 @@ Purpose:
 
 # 14. Search Strategy
 
-Initial search functionality shall use SQL Server-compatible queries.
+Initial search functionality shall use PostgreSQL-compatible queries.
 
 Examples include:
 
@@ -427,7 +427,7 @@ Full-text search shall not be introduced during MVP development.
 
 If search performance becomes a measurable issue, future options include:
 
-* SQL Server Full-Text Search.
+* PostgreSQL full-text search.
 * Dedicated search infrastructure.
 * External search services.
 

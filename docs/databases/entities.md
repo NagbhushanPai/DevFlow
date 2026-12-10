@@ -1,4 +1,4 @@
-# DevFlow — Database Entities
+﻿# DevFlow — Database Entities
 
 ## 1. Overview
 
@@ -21,7 +21,7 @@ The database schema is designed to support:
 
 The initial database implementation will use:
 
-* SQL Server
+* PostgreSQL (Neon)
 * Entity Framework Core
 * Code First migrations
 
@@ -246,7 +246,6 @@ ArchivedAt          DateTimeOffset?
 CreatedAt           DateTimeOffset
 UpdatedAt           DateTimeOffset?
 NextIssueNumber     int
-RowVersion          byte[]
 ```
 
 ## Responsibilities
@@ -731,7 +730,7 @@ Examples:
 Domain entities shall not contain:
 
 * Entity Framework Core attributes.
-* SQL Server-specific code.
+* Provider-specific code.
 * API request models.
 * API response models.
 

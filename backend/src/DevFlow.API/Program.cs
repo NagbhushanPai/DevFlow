@@ -11,8 +11,6 @@ using DevFlow.Infrastructure;
 using DevFlow.Infrastructure.Persistence;
 using FluentValidation;
 using Microsoft.AspNetCore.HttpOverrides;
-using Azure.Monitor.OpenTelemetry.AspNetCore;
-using OpenTelemetry;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,14 +36,14 @@ builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
 builder.Services.AddDevFlowRateLimiting(builder.Configuration);
 
-// Application Insights is opt-in: only register when a connection string is configured
-// (set via APPLICATIONINSIGHTS_CONNECTION_STRING in Azure; absent locally/in tests).
-if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+// CORS: CORS_ALLOWED_ORIGINS (comma-separated, used on Render/Vercel) wins over the
+// Cors:AllowedOrigins array (local dev default in appsettings.json).
+var allowedOrigins = CorsExtensions.ParseAllowedOrigins(builder.Configuration);
+if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
 {
-    builder.Services.AddOpenTelemetry().UseAzureMonitor();
+    allowedOrigins = ["http://localhost:4200"];
 }
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => policy
     .WithOrigins(allowedOrigins)
     .AllowAnyHeader()
@@ -70,7 +68,9 @@ var app = builder.Build();
 // `dotnet DevFlow.API.dll --migrate` applies migrations + seeds once and exits. Use it as a one-shot
 // job (see docker-compose "migrate" service) instead of migrating from every API replica on startup.
 var migrateOnly = args.Contains("--migrate");
-var applyMigrationsOnStartup = builder.Configuration.GetValue<bool>("Database:ApplyMigrations");
+// RUN_MIGRATIONS=true is the platform-friendly alias (Render/Neon deploys) for Database:ApplyMigrations.
+var applyMigrationsOnStartup = builder.Configuration.GetValue<bool>("Database:ApplyMigrations")
+                               || builder.Configuration.GetValue<bool>("RUN_MIGRATIONS");
 var seedDemoData = builder.Configuration.GetValue<bool>("Seed:DemoData");
 
 if (migrateOnly)
@@ -112,11 +112,32 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<IssueHub>("/hubs/issues");
-app.MapHealthChecks("/health").DisableRateLimiting();
+// Liveness: no checks (does not hit the DB), so Render wake-ups stay cheap. Readiness checks the DB.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => false,
+}).DisableRateLimiting();
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+}).DisableRateLimiting();
 
 app.Run();
 
 public partial class Program;
+
+internal static class CorsExtensions
+{
+    /// <summary>
+    /// Resolves allowed CORS origins: <c>CORS_ALLOWED_ORIGINS</c> env var (comma-separated,
+    /// e.g. the production Vercel origin) takes precedence over the
+    /// <c>Cors:AllowedOrigins</c> configuration array used for local development.
+    /// </summary>
+    public static string[] ParseAllowedOrigins(IConfiguration configuration) =>
+        configuration["CORS_ALLOWED_ORIGINS"]?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        ?? configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+        ?? [];
+}
 
 internal static class RateLimitingExtensions
 {
