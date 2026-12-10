@@ -88,9 +88,11 @@ public sealed class IssueManagementService(
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var term = request.Search.Trim();
-            query = query.Where(issue => issue.Title.Contains(term)
-                || (issue.Description != null && issue.Description.Contains(term)));
+            // Case-insensitive substring match. Postgres LIKE is case-sensitive (unlike SQL Server's
+            // default collation), so use ILIKE explicitly, with LIKE wildcards in the term escaped.
+            var pattern = "%" + EscapeLikePattern(request.Search.Trim()) + "%";
+            query = query.Where(issue => EF.Functions.ILike(issue.Title, pattern, "\\")
+                || (issue.Description != null && EF.Functions.ILike(issue.Description, pattern, "\\")));
         }
 
         if (request.Status.HasValue)
@@ -381,6 +383,12 @@ public sealed class IssueManagementService(
             CreatedAtUtc = DateTime.UtcNow,
         });
     }
+
+    /// <summary>Escapes LIKE/ILIKE wildcards (<c>%</c>, <c>_</c>) and the escape char itself with a backslash.</summary>
+    private static string EscapeLikePattern(string term) =>
+        term.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private static readonly System.Linq.Expressions.Expression<Func<Issue, IssueDto>> ToDtoExpression = i =>
         new IssueDto(i.Id, i.ProjectId, i.IssueNumber, i.Title, i.Description, i.Type, i.Status, i.Priority, i.ReporterId, i.AssigneeId, i.SprintId, i.CreatedAtUtc, i.UpdatedAtUtc);

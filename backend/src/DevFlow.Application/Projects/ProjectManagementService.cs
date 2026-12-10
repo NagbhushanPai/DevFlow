@@ -95,8 +95,9 @@ public sealed partial class ProjectManagementService(
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var term = request.Search.Trim();
-            query = query.Where(project => project.Name.Contains(term) || project.Key.Contains(term));
+            var pattern = "%" + EscapeLikePattern(request.Search.Trim()) + "%";
+            query = query.Where(project => EF.Functions.ILike(project.Name, pattern, "\\")
+                || EF.Functions.ILike(project.Key, pattern, "\\"));
         }
 
         if (request.Status.HasValue)
@@ -351,6 +352,12 @@ public sealed partial class ProjectManagementService(
     }
 
     private static string ProjectCacheKey(Guid projectId) => $"project:{projectId:D}";
+
+    /// <summary>Escapes LIKE/ILIKE wildcards (<c>%</c>, <c>_</c>) and the escape char itself with a backslash.</summary>
+    private static string EscapeLikePattern(string term) =>
+        term.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
 
     private async Task<Project> FindAsync(Guid id, CancellationToken ct) =>
         await context.Projects.SingleOrDefaultAsync(project => project.Id == id, ct)
