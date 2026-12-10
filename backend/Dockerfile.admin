@@ -1,0 +1,30 @@
+# Admin portal image (Render free service; Compose uses backend/Dockerfile --build-arg PROJECT=DevFlow.Admin).
+FROM scratch AS _unused
+ARG PROJECT=DevFlow.Admin
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG PROJECT=DevFlow.Admin
+WORKDIR /src
+COPY backend/DevFlow.slnx backend/Directory.Build.props backend/.editorconfig backend/
+COPY backend/src/DevFlow.Domain/DevFlow.Domain.csproj backend/src/DevFlow.Domain/
+COPY backend/src/DevFlow.Application/DevFlow.Application.csproj backend/src/DevFlow.Application/
+COPY backend/src/DevFlow.Infrastructure/DevFlow.Infrastructure.csproj backend/src/DevFlow.Infrastructure/
+COPY backend/src/DevFlow.API/DevFlow.API.csproj backend/src/DevFlow.API/
+COPY backend/src/DevFlow.Admin/DevFlow.Admin.csproj backend/src/DevFlow.Admin/
+RUN dotnet restore backend/src/${PROJECT}/${PROJECT}.csproj
+COPY backend/src/ backend/src/
+RUN dotnet publish backend/src/${PROJECT}/${PROJECT}.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish \
+    /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+ENV APP_DLL=DevFlow.Admin.dll
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /app/publish .
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["sh", "-c", "exec dotnet \"$APP_DLL\" --urls \"http://+:${PORT:-8080}\" \"$@\"", "--"]

@@ -1,0 +1,61 @@
+# Render Blueprint — DevFlow API + Admin on the free plan (Docker runtime).
+# Apply via Render Dashboard -> New -> Blueprint (selects this file from the repo).
+# Docs: docs/runbooks/free-deployment.md. Secrets are placeholders — set them in the
+# Render dashboard (Environment tab); never commit real values.
+services:
+  - type: web
+    name: devflow-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        sync: false # Neon pooled endpoint, e.g. postgresql://user:pass@ep-xxx-pooler.../neondb?sslmode=require
+      - key: JwtSettings__Secret
+        sync: false
+      - key: Seed__DemoData
+        value: "false"
+      - key: HttpsRedirection__Enabled
+        value: "false" # Render terminates TLS
+      - key: ForwardedHeaders__Enabled
+        value: "true"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # e.g. https://<your-app>.vercel.app (comma-separated; parsed in Step 8)
+      - key: REDIS_CONNECTION_STRING
+        sync: false # Upstash rediss://... (optional; unset = in-memory cache)
+      - key: STORAGE_ENDPOINT
+        sync: false # https://<account-id>.r2.cloudflarestorage.com
+      - key: STORAGE_ACCESS_KEY
+        sync: false
+      - key: STORAGE_SECRET_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: devflow-attachments
+      - key: STORAGE_REGION
+        value: auto
+      # Migrations are NOT run on boot. Run once after first deploy:
+      #   ConnectionStrings__DefaultConnection=<Neon DIRECT endpoint> dotnet ef database update
+      # (or set RUN_MIGRATIONS=true for a one-off deploy, then unset it).
+
+  - type: web
+    name: devflow-admin
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile.admin
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: JwtSettings__Secret
+        sync: false
+      - key: HttpsRedirection__Enabled
+        value: "false"
+      - key: ForwardedHeaders__Enabled
+        value: "true"

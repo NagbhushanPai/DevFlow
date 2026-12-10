@@ -38,7 +38,10 @@ public static class DependencyInjection
                 // Neon auto-suspends idle compute; retry transient connect failures instead of 500s.
                 npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(10), errorCodesToAdd: null)));
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
-        services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>(name: "database");
+        // "live" = the registered DbContext check only; "ready" defaults to all checks.
+        // See Program.cs: /health (liveness, no DB hit) vs /health/ready (DB).
+        services.AddHealthChecks()
+            .AddDbContextCheck<ApplicationDbContext>(name: "database", tags: ["ready"]);
 
         AddCaching(services, configuration);
         AddIdentity(services);

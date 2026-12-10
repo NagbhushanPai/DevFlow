@@ -32,8 +32,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
-ENV ASPNETCORE_URLS=http://+:8080 \
-    APP_DLL=${PROJECT}.dll
+ENV APP_DLL=${PROJECT}.dll
 EXPOSE 8080
 
 COPY --from=build /app/publish .
@@ -42,6 +41,8 @@ COPY --from=build /app/publish .
 USER $APP_UID
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
-    CMD curl -fsS http://localhost:8080/health || exit 1
+    CMD curl -fsS http://localhost:${PORT:-8080}/health || exit 1
 
-ENTRYPOINT ["sh", "-c", "exec dotnet \"$APP_DLL\" \"$@\"", "--"]
+# $PORT is injected by Render (and other PaaS); Compose leaves it unset -> 8080.
+# Shell form so ${PORT} expands at container start; "$@" passes through e.g. --migrate.
+ENTRYPOINT ["sh", "-c", "exec dotnet \"$APP_DLL\" --urls \"http://+:${PORT:-8080}\" \"$@\"", "--"]

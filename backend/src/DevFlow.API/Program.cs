@@ -114,7 +114,15 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapHub<IssueHub>("/hubs/issues");
-app.MapHealthChecks("/health").DisableRateLimiting();
+// Liveness: no checks (does not hit the DB), so Render wake-ups stay cheap. Readiness checks the DB.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = _ => false,
+}).DisableRateLimiting();
+app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+}).DisableRateLimiting();
 
 app.Run();
 
