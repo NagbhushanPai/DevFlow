@@ -1,13 +1,37 @@
+declare global {
+  interface Window {
+    __DEVFLOW_CONFIG__?: { apiBaseUrl?: string };
+  }
+}
+
 /**
- * Runtime-configurable endpoints. Defaults keep same-origin behavior (nginx proxies /api and
- * /hubs to the API in Docker Compose). For split hosting (e.g. Static Web Apps + App Service),
- * set these at build/deploy time via `environment.prod.ts` or a runtime config; both are
- * absolute-or-rooted URLs, and `apiBaseUrl` must not have a trailing slash.
+ * Endpoints, resolved at startup:
+ * - `assets/runtime-config.js` (loaded before the app bundle) may set
+ *   `window.__DEVFLOW_CONFIG__.apiBaseUrl` (Vercel production builds inject the Render URL there).
+ * - Default `/api` keeps same-origin behavior (nginx proxies /api and /hubs in Docker Compose/local dev).
+ * `apiBaseUrl` must not have a trailing slash. The SignalR hub URL is derived from it:
+ * `/api` -> `/hubs/issues`, `https://api.example.com/api` -> `https://api.example.com/hubs/issues`.
  */
+const runtimeApiBaseUrl: unknown =
+  typeof window !== 'undefined' ? window.__DEVFLOW_CONFIG__?.apiBaseUrl : undefined;
+
 export const environment = {
-  apiBaseUrl: '/api',
-  hubUrl: '/hubs/issues',
+  apiBaseUrl:
+    typeof runtimeApiBaseUrl === 'string' && runtimeApiBaseUrl.length > 0 ? runtimeApiBaseUrl : '/api',
+  hubUrl: deriveHubUrl(
+    typeof runtimeApiBaseUrl === 'string' && runtimeApiBaseUrl.length > 0 ? runtimeApiBaseUrl : '/api',
+  ),
 };
+
+/** Derives the SignalR hub URL hosted next to the API (`<origin>/hubs/issues`). */
+export function deriveHubUrl(apiBaseUrl: string): string {
+  if (!apiBaseUrl.startsWith('http')) {
+    return '/hubs/issues';
+  }
+
+  const { origin } = new URL(apiBaseUrl);
+  return `${origin}/hubs/issues`;
+}
 
 /** True when `url` targets our API (same-origin `/api` locally, or the configured absolute base). */
 export const isApiUrl = (url: string): boolean =>
