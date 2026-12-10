@@ -24,7 +24,9 @@ services:
       - key: ForwardedHeaders__Enabled
         value: "true"
       - key: CORS_ALLOWED_ORIGINS
-        sync: false # e.g. https://<your-app>.vercel.app (comma-separated; parsed in Step 8)
+        sync: false # e.g. https://<your-app>.vercel.app (comma-separated; production origin only)
+      - key: Cookies__CrossSite
+        value: "true" # refresh cookie SameSite=None+Secure for Vercel->Render; CSRF header required
       - key: REDIS_CONNECTION_STRING
         sync: false # Upstash rediss://... (optional; unset = in-memory cache)
       - key: STORAGE_ENDPOINT

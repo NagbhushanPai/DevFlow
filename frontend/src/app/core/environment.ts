@@ -40,3 +40,9 @@ export const isApiUrl = (url: string): boolean =>
 /** True for auth endpoints, which must never carry the bearer token or toast errors. */
 export const isAuthUrl = (url: string): boolean =>
   url.startsWith(`${environment.apiBaseUrl}/auth/`);
+
+/** Custom header required by the API on cookie-authenticated calls in cross-site mode (CSRF defense). */
+export const crossSiteClientHeader = {
+  name: 'X-DevFlow-Client',
+  value: 'devflow-web',
+} as const;

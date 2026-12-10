@@ -45,7 +45,14 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNEC
     builder.Services.AddOpenTelemetry().UseAzureMonitor();
 }
 
-var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+// CORS: CORS_ALLOWED_ORIGINS (comma-separated, used on Render/Vercel) wins over the
+// Cors:AllowedOrigins array (local dev default in appsettings.json).
+var allowedOrigins = CorsExtensions.ParseAllowedOrigins(builder.Configuration);
+if (allowedOrigins.Length == 0 && builder.Environment.IsDevelopment())
+{
+    allowedOrigins = ["http://localhost:4200"];
+}
+
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => policy
     .WithOrigins(allowedOrigins)
     .AllowAnyHeader()
@@ -127,6 +134,19 @@ app.MapHealthChecks("/health/ready", new Microsoft.AspNetCore.Diagnostics.Health
 app.Run();
 
 public partial class Program;
+
+internal static class CorsExtensions
+{
+    /// <summary>
+    /// Resolves allowed CORS origins: <c>CORS_ALLOWED_ORIGINS</c> env var (comma-separated,
+    /// e.g. the production Vercel origin) takes precedence over the
+    /// <c>Cors:AllowedOrigins</c> configuration array used for local development.
+    /// </summary>
+    public static string[] ParseAllowedOrigins(IConfiguration configuration) =>
+        configuration["CORS_ALLOWED_ORIGINS"]?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        ?? configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+        ?? [];
+}
 
 internal static class RateLimitingExtensions
 {
