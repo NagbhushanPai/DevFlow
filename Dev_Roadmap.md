@@ -22,7 +22,7 @@
 - [x] Create ASP.NET Core solution
 - [x] Configure Clean Architecture
 - [x] Configure Entity Framework Core
-- [x] Configure SQL Server
+- [x] Configure PostgreSQL (Neon)
 - [x] Add Swagger
 - [x] Add global exception handling
 - [x] Add structured logging
@@ -126,7 +126,7 @@
 
 - **Status: Complete.**
 
-- [x] Azure Blob Storage
+- [x] S3-compatible object storage (Cloudflare R2; local-disk fallback)
 - [x] Email integration
 - [x] GitHub integration
 - [x] Failure handling
@@ -165,12 +165,12 @@
 - [x] Automated testing
 - [ ] Automated deployment
 
-## Phase 18 — Azure Deployment
+## Phase 18 — Free-Tier Deployment
 
-- [ ] Deploy frontend
-- [ ] Deploy backend
-- [ ] Deploy database
-- [ ] Configure Blob Storage
-- [ ] Configure Application Insights
-- [ ] Configure health monitoring
-- [ ] Verify CI/CD deployment
+- [ ] Deploy frontend (Vercel)
+- [ ] Deploy backend (Render API + Admin)
+- [ ] Deploy database (Neon PostgreSQL)
+- [ ] Configure R2 object storage
+- [ ] Configure Upstash Redis (optional; in-memory fallback otherwise)
+- [ ] Configure health monitoring (`/health`, `/health/ready`)
+- [ ] Verify production deployment and cross-origin checks

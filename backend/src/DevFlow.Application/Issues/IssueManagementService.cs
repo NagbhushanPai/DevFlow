@@ -88,8 +88,8 @@ public sealed class IssueManagementService(
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            // Case-insensitive substring match. Postgres LIKE is case-sensitive (unlike SQL Server's
-            // default collation), so use ILIKE explicitly, with LIKE wildcards in the term escaped.
+            // Case-insensitive substring match. Postgres LIKE is case-sensitive, so use ILIKE
+            // explicitly, with LIKE wildcards in the term escaped.
             var pattern = "%" + EscapeLikePattern(request.Search.Trim()) + "%";
             query = query.Where(issue => EF.Functions.ILike(issue.Title, pattern, "\\")
                 || (issue.Description != null && EF.Functions.ILike(issue.Description, pattern, "\\")));
