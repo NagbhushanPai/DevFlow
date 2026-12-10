@@ -11,6 +11,8 @@ using DevFlow.Infrastructure;
 using DevFlow.Infrastructure.Persistence;
 using FluentValidation;
 using Microsoft.AspNetCore.HttpOverrides;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using OpenTelemetry;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,6 +37,13 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 
 builder.Services.AddDevFlowRateLimiting(builder.Configuration);
+
+// Application Insights is opt-in: only register when a connection string is configured
+// (set via APPLICATIONINSIGHTS_CONNECTION_STRING in Azure; absent locally/in tests).
+if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+{
+    builder.Services.AddOpenTelemetry().UseAzureMonitor();
+}
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => policy

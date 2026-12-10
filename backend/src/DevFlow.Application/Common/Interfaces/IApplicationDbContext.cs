@@ -1,5 +1,6 @@
 using DevFlow.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace DevFlow.Application.Common.Interfaces;
 
@@ -39,6 +40,13 @@ public interface IApplicationDbContext
 
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<AuditLog> AuditLogs { get; }
+
+    /// <summary>
+    /// Change tracker of the underlying <see cref="DbContext"/>. Lets read-only services detach
+    /// tracked entities loaded by authorization helpers (e.g. <c>SingleOrDefaultAsync</c> lookups)
+    /// instead of keeping them tracked in the shared scoped context.
+    /// </summary>
+    ChangeTracker ChangeTracker { get; }
 
     Task<int> SaveChangesAsync(
         CancellationToken cancellationToken = default);

@@ -7,4 +7,10 @@
   <ItemGroup>
     <ProjectReference Include="..\DevFlow.Infrastructure\DevFlow.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" Version="1.4.0" />
+    <!-- Pin patched transitive deps (GHSA-g94r-2vxg-569j); see DevFlow.API. -->
+    <PackageReference Include="OpenTelemetry.Api" Version="1.15.3" />
+    <PackageReference Include="OpenTelemetry.Extensions.Propagators" Version="1.15.3" />
+  </ItemGroup>
 </Project>

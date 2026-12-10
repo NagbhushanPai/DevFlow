@@ -2,6 +2,7 @@ using DevFlow.Application.Common.Exceptions;
 using DevFlow.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace DevFlow.Application.Notifications;
 
 public sealed record NotificationDto(Guid Id, string Title, string Message, bool IsRead, DateTime CreatedAtUtc);
@@ -55,13 +56,19 @@ public sealed class NotificationManagementService(IApplicationDbContext context,
     public async Task MarkAllAsReadAsync(CancellationToken ct)
     {
         var userId = UserId;
-        var unread = await context.Notifications.Where(n => n.UserId == userId && !n.IsRead).ToListAsync(ct);
-        if (unread.Count == 0)
+        var now = DateTime.UtcNow;
+
+        // Relational fast path: one UPDATE, no rows materialized/tracked. InMemory (tests) has no
+        // relational bulk-update support, so fall back to change tracking there.
+        if (((DbContext)context).Database.IsRelational())
         {
+            await context.Notifications
+                .Where(n => n.UserId == userId && !n.IsRead)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.IsRead, true).SetProperty(n => n.ReadAtUtc, now), ct);
             return;
         }
 
-        var now = DateTime.UtcNow;
+        var unread = await context.Notifications.Where(n => n.UserId == userId && !n.IsRead).ToListAsync(ct);
         foreach (var notification in unread)
         {
             notification.IsRead = true;

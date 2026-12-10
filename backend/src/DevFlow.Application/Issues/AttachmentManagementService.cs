@@ -67,12 +67,18 @@ public sealed class AttachmentManagementService(
         var issue = await FindIssueAsync(issueId, ct);
         await authorization.RequireRoleAsync(issue.ProjectId, ProjectMemberRole.Viewer, ct);
 
-        var attachments = await context.Attachments
+        // FindIssueAsync/RequireRoleAsync above may have tracked the issue; clear before the
+        // untracked projection so the read leaves nothing tracked in the scoped context.
+        context.ChangeTracker.Clear();
+
+        return await context.Attachments
             .Where(attachment => attachment.IssueId == issueId)
             .OrderBy(attachment => attachment.CreatedAtUtc)
+            .Select(attachment => new AttachmentDto(
+                attachment.Id, attachment.IssueId, attachment.FileName,
+                $"/api/attachments/{attachment.Id}/download",
+                attachment.ContentType, attachment.FileSize, attachment.UploadedById, attachment.CreatedAtUtc))
             .ToListAsync(ct);
-
-        return attachments.Select(ToDto).ToList();
     }
 
     public async Task<AttachmentDto> UploadAsync(Guid issueId, Stream content, string fileName, long fileSize, CancellationToken ct)

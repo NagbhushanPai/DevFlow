@@ -115,23 +115,25 @@ public sealed partial class ProjectManagementService(
         };
 
         var total = await query.CountAsync(ct);
-        var rows = await query
+        var items = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(project => new
-            {
-                Project = project,
-                MemberRole = project.Members.Where(member => member.UserId == userId).Select(member => (ProjectMemberRole?)member.Role).FirstOrDefault(),
-                IsOrganizationManager = managedOrganizationIds.Contains(project.OrganizationId),
-            })
+            .Select(project => new ProjectDto(
+                project.Id,
+                project.OrganizationId,
+                project.Name,
+                project.Key,
+                project.Description,
+                project.Status,
+                project.OwnerId,
+                project.CreatedAtUtc,
+                project.UpdatedAtUtc,
+                project.GitHubRepositoryOwner,
+                project.GitHubRepositoryName,
+                managedOrganizationIds.Contains(project.OrganizationId)
+                    ? ProjectMemberRole.Manager
+                    : project.Members.Where(member => member.UserId == userId).Select(member => (ProjectMemberRole?)member.Role).FirstOrDefault()))
             .ToListAsync(ct);
-
-        var items = rows
-            .Select(row => ToDto(row.Project) with
-            {
-                MyRole = row.IsOrganizationManager ? ProjectMemberRole.Manager : row.MemberRole,
-            })
-            .ToList();
 
         return new ProjectPage(items, page, pageSize, total);
     }
@@ -145,7 +147,17 @@ public sealed partial class ProjectManagementService(
         var dto = await cache.GetAsync<ProjectDto>(cacheKey, ct);
         if (dto is null)
         {
-            dto = ToDto(await FindAsync(projectId, ct));
+            // RequireRoleAsync already tracked this project (if it loaded it); detach before the
+            // untracked projection so nothing stale lingers in the scoped context.
+            context.ChangeTracker.Clear();
+            dto = await context.Projects
+                .Where(project => project.Id == projectId)
+                .Select(project => new ProjectDto(
+                    project.Id, project.OrganizationId, project.Name, project.Key, project.Description,
+                    project.Status, project.OwnerId, project.CreatedAtUtc, project.UpdatedAtUtc,
+                    project.GitHubRepositoryOwner, project.GitHubRepositoryName))
+                .SingleOrDefaultAsync(ct)
+                ?? throw new Application.Common.Exceptions.NotFoundException("Project was not found.");
             await cache.SetAsync(cacheKey, dto, CacheLifetime, ct);
         }
 
