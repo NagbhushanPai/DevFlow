@@ -1,4 +1,4 @@
-using DevFlow.Application.Common.Authorization;
+﻿using DevFlow.Application.Common.Authorization;
 using DevFlow.Application.Common.Exceptions;
 using DevFlow.Application.Common.Interfaces;
 using DevFlow.Domain.Entities;
@@ -122,7 +122,7 @@ public sealed class AttachmentManagementService(
         }
         catch
         {
-            await TryDeleteBlobAsync(storageKey);
+            await TryDeleteStoredFileAsync(storageKey);
             throw;
         }
 
@@ -150,11 +150,11 @@ public sealed class AttachmentManagementService(
             throw new ForbiddenAccessException("Only the uploader or a project manager can delete this attachment.");
         }
 
-        // Remove the database row first: a leftover blob is harmless (and logged), a row pointing at a
-        // missing blob is a user-visible error.
+        // Remove the database row first: a leftover object is harmless (and logged), a row pointing at a
+        // missing object is a user-visible error.
         context.Attachments.Remove(attachment);
         await context.SaveChangesAsync(ct);
-        await TryDeleteBlobAsync(attachment.StorageKey);
+        await TryDeleteStoredFileAsync(attachment.StorageKey);
     }
 
     public static string SanitizeFileName(string? fileName)
@@ -178,7 +178,7 @@ public sealed class AttachmentManagementService(
         return cleaned;
     }
 
-    private async Task TryDeleteBlobAsync(string storageKey)
+    private async Task TryDeleteStoredFileAsync(string storageKey)
     {
         try
         {

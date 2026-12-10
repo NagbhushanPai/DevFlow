@@ -51,8 +51,17 @@ public static class DependencyInjection
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
-        services.Configure<AzureStorageSettings>(configuration.GetSection(AzureStorageSettings.SectionName));
-        services.AddSingleton<IFileStorageService, AzureBlobStorageService>();
+        // File storage: S3-compatible (R2 in production) when configured, else local disk (dev).
+        var storageSection = configuration.GetSection(FileStorageSettings.SectionName);
+        services.Configure<FileStorageSettings>(storageSection);
+        if (!string.IsNullOrWhiteSpace(storageSection["Endpoint"]))
+        {
+            services.AddSingleton<IFileStorageService, S3FileStorageService>();
+        }
+        else
+        {
+            services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+        }
 
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
         services.AddScoped<SmtpEmailSender>();
