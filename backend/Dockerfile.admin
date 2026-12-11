@@ -1,6 +1,4 @@
 # Admin portal image (Render free service; Compose uses backend/Dockerfile --build-arg PROJECT=DevFlow.Admin).
-FROM scratch AS _unused
-ARG PROJECT=DevFlow.Admin
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG PROJECT=DevFlow.Admin
 WORKDIR /src
