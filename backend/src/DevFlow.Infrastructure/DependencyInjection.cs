@@ -33,9 +33,15 @@ public static class DependencyInjection
             throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
         }
 
-        services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+        services.AddDbContext<ApplicationDbContext>(options =>
+            options.UseNpgsql(PostgresConnectionString.Normalize(connectionString), npgsql =>
+                // Neon auto-suspends idle compute; retry transient connect failures instead of 500s.
+                npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(10), errorCodesToAdd: null)));
         services.AddScoped<IApplicationDbContext>(provider => provider.GetRequiredService<ApplicationDbContext>());
-        services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>(name: "database");
+        // "live" = the registered DbContext check only; "ready" defaults to all checks.
+        // See Program.cs: /health (liveness, no DB hit) vs /health/ready (DB).
+        services.AddHealthChecks()
+            .AddDbContextCheck<ApplicationDbContext>(name: "database", tags: ["ready"]);
 
         AddCaching(services, configuration);
         AddIdentity(services);
@@ -48,8 +54,27 @@ public static class DependencyInjection
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
-        services.Configure<AzureStorageSettings>(configuration.GetSection(AzureStorageSettings.SectionName));
-        services.AddSingleton<IFileStorageService, AzureBlobStorageService>();
+        // File storage: Supabase Storage via S3 when configured, else local disk (dev).
+        // STORAGE_* env vars (Render) fill any Storage: fields left empty by configuration.
+        var storageSection = configuration.GetSection(FileStorageSettings.SectionName);
+        services.Configure<FileStorageSettings>(storageSection);
+        services.PostConfigure<FileStorageSettings>(settings =>
+        {
+            settings.Endpoint = FirstNonEmpty(settings.Endpoint, Environment.GetEnvironmentVariable("STORAGE_ENDPOINT"));
+            settings.AccessKey = FirstNonEmpty(settings.AccessKey, Environment.GetEnvironmentVariable("STORAGE_ACCESS_KEY"));
+            settings.SecretKey = FirstNonEmpty(settings.SecretKey, Environment.GetEnvironmentVariable("STORAGE_SECRET_KEY"));
+            settings.Bucket = FirstNonEmpty(settings.Bucket, Environment.GetEnvironmentVariable("STORAGE_BUCKET"));
+            settings.Region = FirstNonEmpty(settings.Region, Environment.GetEnvironmentVariable("STORAGE_REGION"));
+        });
+        if (!string.IsNullOrWhiteSpace(storageSection["Endpoint"])
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("STORAGE_ENDPOINT")))
+        {
+            services.AddSingleton<IFileStorageService, S3FileStorageService>();
+        }
+        else
+        {
+            services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+        }
 
         services.Configure<EmailSettings>(configuration.GetSection(EmailSettings.SectionName));
         services.AddScoped<SmtpEmailSender>();
@@ -122,22 +147,31 @@ public static class DependencyInjection
 
     private static void AddCaching(IServiceCollection services, IConfiguration configuration)
     {
-        var redisConnectionString = configuration.GetConnectionString("Redis");
+        // REDIS_CONNECTION_STRING (Upstash, rediss:// TLS) wins over ConnectionStrings:Redis.
+        // Unset in both places = in-memory fallback (local dev without the redis profile).
+        // NOTE: no SignalR backplane — this cache is API-local state only; horizontal scale-out
+        // would require a Redis backplane for hubs (single-instance deployment assumed).
+        var redisConnectionString = configuration["REDIS_CONNECTION_STRING"]
+                                    ?? configuration.GetConnectionString("Redis");
         if (string.IsNullOrWhiteSpace(redisConnectionString))
         {
             services.AddDistributedMemoryCache();
         }
         else
         {
+            var redisOptions = RedisConnection.Parse(redisConnectionString);
             services.AddStackExchangeRedisCache(options =>
             {
-                options.Configuration = redisConnectionString;
+                options.ConfigurationOptions = redisOptions;
                 options.InstanceName = "devflow:";
             });
         }
 
         services.AddSingleton<ICacheService, DistributedCacheService>();
     }
+
+    private static string FirstNonEmpty(string value, string? fallback) =>
+        !string.IsNullOrWhiteSpace(value) ? value : fallback ?? value;
 
     private static void AddIdentity(IServiceCollection services)
     {

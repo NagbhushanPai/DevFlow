@@ -1,4 +1,4 @@
-# DevFlow — Architecture Overview
+﻿# DevFlow — Architecture Overview
 
 ## 1. Overview
 
@@ -38,11 +38,11 @@ DevFlow.Domain
 
 DevFlow.Infrastructure
        |
-       +---- SQL Server
+       +---- PostgreSQL (Neon)
        |
        +---- Redis
        |
-       +---- Azure Blob Storage
+       +---- Supabase Storage (S3-compatible API)
        |
        +---- Email Service
        |
@@ -155,12 +155,12 @@ The Infrastructure project implements technical and external service concerns.
 Responsibilities include:
 
 * Entity Framework Core.
-* SQL Server.
+* PostgreSQL (Neon).
 * Database migrations.
 * Repository implementations where required.
 * Identity and authentication infrastructure.
 * Redis.
-* Azure Blob Storage.
+* Supabase Storage via its S3-compatible API.
 * Email services.
 * GitHub API integration.
 * External service resilience.
@@ -239,7 +239,7 @@ Responsibilities include:
 
 ## 10. Data Storage
 
-SQL Server shall be the primary relational database.
+PostgreSQL (Neon) shall be the primary relational database.
 
 Entity Framework Core shall be used for:
 
@@ -307,7 +307,7 @@ Logging should capture:
 
 Health checks shall monitor critical application dependencies.
 
-Azure Application Insights shall be introduced during production deployment.
+Production logs are structured application logs shipped to the host platform (Render); no external telemetry service is required.
 
 ---
 
@@ -345,9 +345,9 @@ The final application shall use:
 * Docker.
 * Docker Compose.
 * GitHub Actions.
-* Microsoft Azure.
-* Azure Blob Storage.
-* Azure Application Insights.
+* Neon PostgreSQL, Render, Vercel, Supabase Storage, and Upstash Redis.
+* Supabase Storage via its S3-compatible API.
+* Structured logs collected by the host platform (Render).
 
 The CI/CD pipeline shall:
 

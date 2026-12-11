@@ -1,4 +1,4 @@
-
+﻿
 # DevFlow — MVP Scope
 
 ## 1. Purpose
@@ -131,14 +131,14 @@ The following features shall be developed after MVP completion:
 * Sprint management.
 * SignalR.
 * Real-time notifications.
-* Azure Blob Storage.
+* S3-compatible object storage after MVP.
 * Email integration.
 * GitHub integration.
 * Redis caching.
 * Advanced performance optimization.
 * Legacy administration module.
 * Full production CI/CD.
-* Azure production deployment.
+* Cloud production deployment.
 
 ---
 
@@ -199,4 +199,4 @@ After MVP completion, development shall continue with:
 7. Expanded automated testing.
 8. Docker-based deployment.
 9. CI/CD.
-10. Azure production deployment.
+10. Cloud production deployment.

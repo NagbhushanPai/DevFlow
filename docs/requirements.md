@@ -1,4 +1,4 @@
-# DevFlow â€” Software Requirements Specification
+# DevFlow — Software Requirements Specification
 
 ## 1. Introduction
 
@@ -6,7 +6,7 @@ DevFlow is an enterprise-style Project and Issue Management SaaS application des
 
 The platform enables users to manage organizations, teams, projects, issues, sprints, comments, activity history, notifications, and third-party integrations.
 
-The application will be built using ASP.NET Core, Angular, SQL Server, Entity Framework Core, SignalR, Redis, Docker, GitHub Actions, and Microsoft Azure.
+The application will be built using ASP.NET Core, Angular, PostgreSQL (Neon), Entity Framework Core, SignalR, Redis, Docker, GitHub Actions, and the Neon, Render, Vercel, Supabase Storage, and Upstash free-tier services.
 
 ---
 
@@ -129,7 +129,7 @@ The system shall:
 
 The system shall support:
 
-* Azure Blob Storage for file attachments.
+* Supabase Storage via the S3-compatible API for file attachments.
 * Email notifications.
 * GitHub integration.
 * Retry mechanisms for failed external operations.
@@ -211,7 +211,7 @@ The system shall:
 
 * Implement structured application logging.
 * Provide health-check endpoints.
-* Integrate with Azure Application Insights after deployment.
+* Integrate with centralized structured logging and platform log collection after deployment.
 * Record relevant application errors and operational events.
 
 ---
@@ -240,12 +240,12 @@ The system shall:
 * Backend development shall use ASP.NET Core.
 * Frontend development shall use Angular.
 * Entity Framework Core shall be used for ORM functionality.
-* SQL Server shall be used as the primary relational database.
+* PostgreSQL (Neon) shall be used as the primary relational database.
 * REST APIs shall be used for standard client-server communication.
 * SignalR shall be used for real-time communication.
 * Docker shall be used for containerization.
 * GitHub Actions shall be used for CI/CD.
-* Microsoft Azure shall be used for production deployment.
+* Neon, Render, Vercel, Supabase Storage, and Upstash shall be used for production deployment.
 
 ---
 

@@ -1,0 +1,66 @@
+# Render Blueprint — DevFlow API + Admin on the free plan (Docker runtime).
+# Apply via Render Dashboard -> New -> Blueprint (selects this file from the repo).
+# Docs: docs/runbooks/free-deployment.md. Secrets are placeholders — set them in the
+# Render dashboard (Environment tab); never commit real values.
+services:
+  - type: web
+    name: devflow-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        sync: false # Neon pooled endpoint, e.g. postgresql://user:pass@ep-xxx-pooler.../neondb?sslmode=require
+      - key: JwtSettings__Secret
+        sync: false
+      - key: Seed__DemoData
+        value: "false"
+      - key: HttpsRedirection__Enabled
+        value: "false" # Render terminates TLS
+      - key: ForwardedHeaders__Enabled
+        value: "true"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # e.g. https://<your-app>.vercel.app (comma-separated; production origin only)
+      - key: Cookies__CrossSite
+        value: "true" # refresh cookie SameSite=None+Secure for Vercel->Render; CSRF header required
+      - key: REDIS_CONNECTION_STRING
+        sync: false # Upstash rediss://... (optional; unset = in-memory cache)
+      # Supabase Storage (S3-compatible). The API honors these STORAGE_* names
+      # (DependencyInjection fallback) as well as Storage__* config keys.
+      # Leave Endpoint empty and attachments fall back to local disk (not durable).
+      - key: STORAGE_ENDPOINT
+        sync: false # https://<project-ref>.storage.supabase.co/storage/v1/s3
+      - key: STORAGE_ACCESS_KEY
+        sync: false # Supabase Dashboard -> Project Settings -> Storage (S3 keys)
+      - key: STORAGE_SECRET_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: devflow-attachments # create this private bucket in Supabase first
+      - key: STORAGE_REGION
+        sync: false # Use the region shown in Supabase Storage's S3 configuration
+      # Migrations are NOT run on boot. Run once after first deploy:
+      #   ConnectionStrings__DefaultConnection=<Neon DIRECT endpoint> dotnet ef database update
+      # (or set RUN_MIGRATIONS=true for a one-off deploy, then unset it).
+
+  - type: web
+    name: devflow-admin
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile.admin
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: JwtSettings__Secret
+        sync: false
+      - key: HttpsRedirection__Enabled
+        value: "false"
+      - key: ForwardedHeaders__Enabled
+        value: "true"
