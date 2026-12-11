@@ -9,9 +9,8 @@ using NotFoundException = DevFlow.Application.Common.Exceptions.NotFoundExceptio
 namespace DevFlow.Infrastructure.Storage;
 
 /// <summary>
-/// Stores attachments in a <b>private</b> S3-compatible bucket (Cloudflare R2 in production).
-/// Files are only reachable through the API, which checks project membership. Provider-agnostic:
-/// any S3 endpoint (R2, Supabase Storage, MinIO) works via configuration.
+/// Stores attachments in a <b>private</b> Supabase Storage bucket via its S3-compatible API.
+/// Files are only reachable through the API, which checks project membership.
 /// </summary>
 public sealed class S3FileStorageService : IFileStorageService
 {
@@ -109,7 +108,7 @@ public sealed class S3FileStorageService : IFileStorageService
 
         try
         {
-            // Buckets are private by default in R2/S3: objects are never anonymously readable.
+            // Supabase buckets are private by default; never expose attachments anonymously.
             try
             {
                 await client.HeadBucketAsync(new HeadBucketRequest { BucketName = _settings.Bucket }, ct);

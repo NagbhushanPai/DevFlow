@@ -29,16 +29,19 @@ services:
         value: "true" # refresh cookie SameSite=None+Secure for Vercel->Render; CSRF header required
       - key: REDIS_CONNECTION_STRING
         sync: false # Upstash rediss://... (optional; unset = in-memory cache)
+      # Supabase Storage (S3-compatible). The API honors these STORAGE_* names
+      # (DependencyInjection fallback) as well as Storage__* config keys.
+      # Leave Endpoint empty and attachments fall back to local disk (not durable).
       - key: STORAGE_ENDPOINT
-        sync: false # https://<account-id>.r2.cloudflarestorage.com
+        sync: false # https://<project-ref>.storage.supabase.co/storage/v1/s3
       - key: STORAGE_ACCESS_KEY
-        sync: false
+        sync: false # Supabase Dashboard -> Project Settings -> Storage (S3 keys)
       - key: STORAGE_SECRET_KEY
         sync: false
       - key: STORAGE_BUCKET
-        value: devflow-attachments
+        value: devflow-attachments # create this private bucket in Supabase first
       - key: STORAGE_REGION
-        value: auto
+        sync: false # Use the region shown in Supabase Storage's S3 configuration
       # Migrations are NOT run on boot. Run once after first deploy:
       #   ConnectionStrings__DefaultConnection=<Neon DIRECT endpoint> dotnet ef database update
       # (or set RUN_MIGRATIONS=true for a one-off deploy, then unset it).

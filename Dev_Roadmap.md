@@ -126,7 +126,7 @@
 
 - **Status: Complete.**
 
-- [x] S3-compatible object storage (Cloudflare R2; local-disk fallback)
+- [x] S3-compatible object storage (Supabase Storage; local-disk fallback)
 - [x] Email integration
 - [x] GitHub integration
 - [x] Failure handling
@@ -170,7 +170,7 @@
 - [ ] Deploy frontend (Vercel)
 - [ ] Deploy backend (Render API + Admin)
 - [ ] Deploy database (Neon PostgreSQL)
-- [ ] Configure R2 object storage
+- [ ] Configure Supabase Storage
 - [ ] Configure Upstash Redis (optional; in-memory fallback otherwise)
 - [ ] Configure health monitoring (`/health`, `/health/ready`)
 - [ ] Verify production deployment and cross-origin checks

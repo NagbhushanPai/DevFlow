@@ -73,7 +73,7 @@ services:
       Cors__AllowedOrigins__0: "http://localhost:4200"
       # Set only when the `redis` profile is enabled; unset = in-memory cache fallback.
       ConnectionStrings__Redis: "${DEVFLOW_REDIS_CONNECTION_STRING:-}"
-      # Local-disk attachment storage (S3/R2 is used when STORAGE_ENDPOINT is set in production).
+      # Local-disk attachment storage (set STORAGE_ENDPOINT etc. in .env for Supabase S3).
       Storage__LocalPath: "/data/attachments"
     volumes:
       - devflow-files:/data/attachments

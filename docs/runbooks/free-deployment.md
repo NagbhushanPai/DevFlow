@@ -5,7 +5,7 @@ Production target: **$0/month** using
 - API + Admin + SignalR: Render free web services (Docker)
 - Database: Neon PostgreSQL
 - Cache: Upstash Redis (optional; in-memory fallback)
-- Files: Cloudflare R2 via the S3-compatible API
+- Files: Supabase Storage via the S3-compatible API
 
 This runbook assumes the code from PR #3. Do not paste real secrets into Git.
 
@@ -33,11 +33,11 @@ Defined in `render.yaml`; set secret values in the Render dashboard.
 | `CORS_ALLOWED_ORIGINS` | Production Vercel origin only, e.g. `https://your-app.vercel.app` |
 | `Cookies__CrossSite` | `true` |
 | `REDIS_CONNECTION_STRING` | Optional Upstash `rediss://...`; unset = in-memory cache |
-| `STORAGE_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` |
-| `STORAGE_ACCESS_KEY` | R2 API token access key |
-| `STORAGE_SECRET_KEY` | R2 API token secret |
+| `STORAGE_ENDPOINT` | `https://<project-ref>.storage.supabase.co/storage/v1/s3` |
+| `STORAGE_ACCESS_KEY` | Supabase Storage S3 access key (server-side secret) |
+| `STORAGE_SECRET_KEY` | Supabase Storage S3 secret key |
 | `STORAGE_BUCKET` | `devflow-attachments` |
-| `STORAGE_REGION` | `auto` |
+| `STORAGE_REGION` | Region shown in the Supabase Storage S3 configuration |
 | `RUN_MIGRATIONS` | Leave unset by default. Set to `true` only for a deliberate one-off migration deploy, then unset. |
 
 Render injects `PORT`; the Dockerfile binds to `http://+:${PORT:-8080}`. The liveness probe is
@@ -54,7 +54,7 @@ Uses `backend/Dockerfile.admin`.
 | `HttpsRedirection__Enabled` | `false` |
 | `ForwardedHeaders__Enabled` | `true` |
 
-Admin uses its own cookie authentication and does not need R2, Redis, or CORS variables.
+Admin uses its own cookie authentication and does not need storage, Redis, or CORS variables.
 
 ### Vercel — frontend
 | Variable | Value / notes |
@@ -70,10 +70,11 @@ Changing `API_BASE_URL` requires a new Vercel deployment/build.
 - If unset, the API uses distributed memory cache and remains functional on a single instance.
 - There is **no SignalR backplane**. Do not scale the API horizontally unless a Redis SignalR backplane is added.
 
-### Cloudflare R2
-- Create a private bucket (`devflow-attachments` by default).
-- Create an API token scoped to that bucket.
-- Set `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`, and `STORAGE_REGION=auto` on Render.
+### Supabase Storage
+- Enable the S3 protocol under Storage configuration and generate S3 credentials. These credentials have broad server-side access across buckets; keep them only in Render's API environment.
+- Create a **private** bucket named `devflow-attachments` (or set `STORAGE_BUCKET` to the bucket you created). Keep attachments private because the API authorizes downloads by project membership.
+- Copy the S3 endpoint and region from Supabase's Storage S3 configuration, then set `STORAGE_ENDPOINT`, `STORAGE_ACCESS_KEY`, `STORAGE_SECRET_KEY`, `STORAGE_BUCKET`, and `STORAGE_REGION` on the Render API service.
+- If replacing an existing storage provider, copy its objects into the same bucket/key paths before switching the API endpoint. Attachment records store opaque object keys, so preserving those keys keeps existing records valid.
 
 ---
 
@@ -81,7 +82,7 @@ Changing `API_BASE_URL` requires a new Vercel deployment/build.
 
 1. **Create Neon database** and copy both pooled and direct connection strings.
 2. **Apply migrations from your machine** using the direct endpoint (below).
-3. **Create/configure the R2 bucket** and API token.
+3. **Enable Supabase's S3 protocol**, create the private bucket and credentials, and copy the endpoint and region into Render's API environment.
 4. **Create the Neon branch/backup point** if available (rollback checkpoint).
 5. **Deploy Render Blueprint/services** from `render.yaml`; fill secret placeholders in the dashboard.
 6. Wait for API `/health` to return 200, then check `/health/ready`.
@@ -110,7 +111,7 @@ Do not commit the connection string. Remove the local env vars afterwards if des
 - **Neon**: compute auto-suspends when idle; the first database query pays resume latency. EF retry-on-failure is enabled for transient connect failures.
 - **SignalR**: a sleeping single instance drops realtime connections; the client auto-reconnects after wake. There is no backplane, so realtime only works within the one running API instance.
 - **Cache**: Upstash is optional. Fail-open cache behavior means Redis outages degrade performance, not correctness.
-- **Storage**: without R2 env vars the API falls back to local disk, which is **not durable on Render**. Configure R2 before relying on attachments.
+- **Storage**: without Supabase storage env vars the API falls back to local disk, which is **not durable on Render**. Configure Supabase Storage before relying on attachments.
 - **CORS**: only the production Vercel origin is allowed by design. Vercel preview URLs will not call the API unless you explicitly add them (not recommended for these credentials).
 - **Demo seeding**: keep `Seed__DemoData=false` in production. Demo credentials are local-development only.
 
@@ -121,7 +122,7 @@ Do not commit the connection string. Remove the local env vars afterwards if des
 - **Code**: revert the specific migration-step commit/PR on GitHub, redeploy Render/Vercel.
 - **Database schema**: prefer restoring the Neon branch/backup taken before migration. Do not hand-edit applied migration history in production.
 - **Config-only issues**: revert the changed Render/Vercel dashboard variable and redeploy/rebuild (Vercel env changes require a new deployment).
-- **Data**: Neon branching/restore is the recovery path; R2 object deletion is not reversible from the app.
+- **Data**: Neon branching/restore is the database recovery path; object deletion is not reversible from the app.
 
 ---
 
@@ -132,7 +133,7 @@ Do not commit the connection string. Remove the local env vars afterwards if des
 - [ ] Vercel app loads and calls `%API_ORIGIN%/api/...` (not same-origin `/api` 404s)
 - [ ] Login persists after hard refresh (cross-site refresh cookie + `X-DevFlow-Client` header)
 - [ ] SignalR connects and delivers issue/comment/notification events
-- [ ] Attachment upload/download works through R2
+- [ ] Attachment upload/download works through Supabase Storage
 - [ ] Admin portal loads on its Render URL and `/health` returns 200
 
 - Local development without these values uses local disk (`Storage__LocalPath`, or Compose volume `/data/attachments`).

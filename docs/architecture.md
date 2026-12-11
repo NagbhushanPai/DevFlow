@@ -42,7 +42,7 @@ DevFlow.Infrastructure
        |
        +---- Redis
        |
-       +---- S3-compatible object storage (Cloudflare R2)
+       +---- Supabase Storage (S3-compatible API)
        |
        +---- Email Service
        |
@@ -160,7 +160,7 @@ Responsibilities include:
 * Repository implementations where required.
 * Identity and authentication infrastructure.
 * Redis.
-* S3-compatible object storage (Cloudflare R2).
+* Supabase Storage via its S3-compatible API.
 * Email services.
 * GitHub API integration.
 * External service resilience.
@@ -345,8 +345,8 @@ The final application shall use:
 * Docker.
 * Docker Compose.
 * GitHub Actions.
-* Neon PostgreSQL, Render, Vercel, Cloudflare R2, and Upstash Redis.
-* S3-compatible object storage (Cloudflare R2).
+* Neon PostgreSQL, Render, Vercel, Supabase Storage, and Upstash Redis.
+* Supabase Storage via its S3-compatible API.
 * Structured logs collected by the host platform (Render).
 
 The CI/CD pipeline shall:

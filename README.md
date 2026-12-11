@@ -1,4 +1,4 @@
-﻿# DevFlow — Enterprise Project & Issue Management Platform
+# DevFlow � Enterprise Project & Issue Management Platform
 
 DevFlow is a full-stack enterprise project and issue management platform designed to help software teams manage organizations, teams, projects, tasks, bugs, sprints, and development workflows.
 
@@ -143,13 +143,13 @@ Default columns:
 
 ```text
 Backlog
-   ↓
+   ?
 To Do
-   ↓
+   ?
 In Progress
-   ↓
+   ?
 In Review
-   ↓
+   ?
 Done
 ```
 
@@ -194,7 +194,7 @@ Features include:
 ## File Management
 
 - Upload issue attachments
-- Store files using S3-compatible object storage (Cloudflare R2)
+- Store files using Supabase Storage via its S3-compatible API
 - Download attachments
 - Delete attachments
 - Validate file size and type
@@ -278,7 +278,7 @@ Important system actions will be recorded, including:
 - Neon PostgreSQL
 - Render (API and Admin containers)
 - Neon PostgreSQL
-- S3-compatible object storage (Cloudflare R2)
+- Supabase Storage via its S3-compatible API
 - Render platform logs
 
 ## DevOps
@@ -303,44 +303,44 @@ Important system actions will be recorded, including:
 DevFlow follows a layered Clean Architecture approach.
 
 ```text
-                         ┌──────────────────────┐
-                         │     Angular 20       │
-                         │       Frontend       │
-                         └───────────┬──────────┘
-                                     │
+                         +----------------------+
+                         �     Angular 20       �
+                         �       Frontend       �
+                         +----------------------+
+                                     �
                                   HTTPS
-                                     │
-                                     ▼
-                         ┌──────────────────────┐
-                         │   ASP.NET Core API   │
-                         │ Controllers / Hubs   │
-                         └───────────┬──────────┘
-                                     │
-                                     ▼
-                         ┌──────────────────────┐
-                         │ Application Layer    │
-                         │ Use Cases / Services │
-                         │ Validation           │
-                         └───────────┬──────────┘
-                                     │
-                                     ▼
-                         ┌──────────────────────┐
-                         │    Domain Layer      │
-                         │ Entities             │
-                         │ Business Rules       │
-                         └──────────────────────┘
+                                     �
+                                     ?
+                         +----------------------+
+                         �   ASP.NET Core API   �
+                         � Controllers / Hubs   �
+                         +----------------------+
+                                     �
+                                     ?
+                         +----------------------+
+                         � Application Layer    �
+                         � Use Cases / Services �
+                         � Validation           �
+                         +----------------------+
+                                     �
+                                     ?
+                         +----------------------+
+                         �    Domain Layer      �
+                         � Entities             �
+                         � Business Rules       �
+                         +----------------------+
 
-                                     ▲
-                                     │
+                                     ?
+                                     �
 
-                         ┌──────────────────────┐
-                         │ Infrastructure Layer │
-                         │ EF Core              │
-                         │ PostgreSQL           │
-                         │ R2 object storage        │
-                         │ Email Services       │
-                         │ Caching              │
-                         └──────────────────────┘
+                         +----------------------+
+                         � Infrastructure Layer �
+                         � EF Core              �
+                         � PostgreSQL           �
+                         � Supabase Storage        �
+                         � Email Services       �
+                         � Caching              �
+                         +----------------------+
 ```
 
 ---
@@ -349,50 +349,50 @@ DevFlow follows a layered Clean Architecture approach.
 
 ```text
 DevFlow/
-│
-├── backend/
-│   │
-│   ├── src/
-│   │   │
-│   │   ├── DevFlow.API/
-│   │   │
-│   │   ├── DevFlow.Application/
-│   │   │
-│   │   ├── DevFlow.Domain/
-│   │   │
-│   │   └── DevFlow.Infrastructure/
-│   │
-│   └── tests/
-│       │
-│       ├── DevFlow.UnitTests/
-│       │
-│       └── DevFlow.IntegrationTests/
-│
-├── frontend/
-│   │
-│   ├── src/
-│   ├── Dockerfile
-│   └── nginx.conf
-│
-├── backend/src/DevFlow.Admin/
-│
-├── docs/
-│   │
-│   ├── architecture/
-│   ├── database/
-│   └── api/
-│
-├── .github/
-│   │
-│   └── workflows/ci.yml
-│
-├── docker-compose.yml
-│
-├── .gitignore
-│
-├── LICENSE
-│
-└── README.md
+�
++-- backend/
+�   �
+�   +-- src/
+�   �   �
+�   �   +-- DevFlow.API/
+�   �   �
+�   �   +-- DevFlow.Application/
+�   �   �
+�   �   +-- DevFlow.Domain/
+�   �   �
+�   �   +-- DevFlow.Infrastructure/
+�   �
+�   +-- tests/
+�       �
+�       +-- DevFlow.UnitTests/
+�       �
+�       +-- DevFlow.IntegrationTests/
+�
++-- frontend/
+�   �
+�   +-- src/
+�   +-- Dockerfile
+�   +-- nginx.conf
+�
++-- backend/src/DevFlow.Admin/
+�
++-- docs/
+�   �
+�   +-- architecture/
+�   +-- database/
+�   +-- api/
+�
++-- .github/
+�   �
+�   +-- workflows/ci.yml
+�
++-- docker-compose.yml
+�
++-- .gitignore
+�
++-- LICENSE
+�
++-- README.md
 ```
 
 ---
@@ -439,7 +439,7 @@ Responsibilities:
 - Entity Framework Core
 - PostgreSQL (Neon)
 - Repository implementations
-- S3-compatible object storage (Cloudflare R2)
+- Supabase Storage via its S3-compatible API
 - Email services
 - Redis
 - External APIs
@@ -468,31 +468,31 @@ DevFlow consists of the following modules:
 
 ```text
 Authentication
-      │
-      ▼
+      �
+      ?
 Organization Management
-      │
-      ▼
+      �
+      ?
 Team Management
-      │
-      ▼
+      �
+      ?
 Project Management
-      │
-      ▼
+      �
+      ?
 Issue Management
-      │
-      ├──────────────┐
-      ▼              ▼
+      �
+      +--------------+
+      ?              ?
 Sprint Management   Kanban Board
-      │              │
-      └──────┬───────┘
-             ▼
+      �              �
+      +--------------+
+             ?
        Collaboration
-             │
-             ▼
+             �
+             ?
         Notifications
-             │
-             ▼
+             �
+             ?
      Dashboard & Analytics
 ```
 
@@ -546,17 +546,17 @@ The default issue lifecycle is:
 
 ```text
 Backlog
-   │
-   ▼
+   �
+   ?
 To Do
-   │
-   ▼
+   �
+   ?
 In Progress
-   │
-   ▼
+   �
+   ?
 In Review
-   │
-   ▼
+   �
+   ?
 Done
 ```
 
@@ -598,28 +598,28 @@ Example relationships:
 
 ```text
 Organization
-    │
-    ├── OrganizationMembers
-    │
-    ├── Teams
-    │
-    └── Projects
+    �
+    +-- OrganizationMembers
+    �
+    +-- Teams
+    �
+    +-- Projects
 
 Project
-    │
-    ├── ProjectMembers
-    │
-    ├── Issues
-    │
-    └── Sprints
+    �
+    +-- ProjectMembers
+    �
+    +-- Issues
+    �
+    +-- Sprints
 
 Issue
-    │
-    ├── Comments
-    │
-    ├── Attachments
-    │
-    └── ActivityLogs
+    �
+    +-- Comments
+    �
+    +-- Attachments
+    �
+    +-- ActivityLogs
 ```
 
 A complete Entity Relationship Diagram will be maintained inside:
@@ -738,29 +738,29 @@ Authentication flow:
 
 ```text
 User
-  │
-  ▼
+  �
+  ?
 Login Request
-  │
-  ▼
+  �
+  ?
 Validate Credentials
-  │
-  ▼
+  �
+  ?
 Generate JWT
-  │
-  ▼
+  �
+  ?
 Return Access Token
-  │
-  ▼
+  �
+  ?
 Angular Stores Authentication State
-  │
-  ▼
+  �
+  ?
 HTTP Interceptor Adds Token
-  │
-  ▼
+  �
+  ?
 Backend Validates JWT
-  │
-  ▼
+  �
+  ?
 Authorization Policies Applied
 ```
 
@@ -793,7 +793,7 @@ Use cases include:
 
 DevFlow will integrate with external services.
 
-## S3-compatible object storage (Cloudflare R2)
+## Supabase Storage via its S3-compatible API
 
 Used for:
 
@@ -971,29 +971,29 @@ through the Render and Vercel dashboards; see `docs/runbooks/free-deployment.md`
 
 ```text
 Developer Push
-      │
-      ▼
+      �
+      ?
 Pull Request
-      │
-      ▼
+      �
+      ?
 Restore Dependencies
-      │
-      ▼
+      �
+      ?
 Build ASP.NET Core
-      │
-      ▼
+      �
+      ?
 Run Backend Tests
-      │
-      ▼
+      �
+      ?
 Install Angular Dependencies
-      │
-      ▼
+      �
+      ?
 Build Angular Application
-      │
-      ▼
+      �
+      ?
 Run Frontend Tests
-      │
-      ▼
+      �
+      ?
 CI result
 ```
 
@@ -1005,23 +1005,23 @@ Production runs entirely on free tiers with no paid cloud dependency:
 
 ```text
 Angular Frontend (Vercel)
-        │
-        │ HTTPS / REST / SignalR (access_token)
-        ▼
+        �
+        � HTTPS / REST / SignalR (access_token)
+        ?
 ASP.NET Core API + Admin (Render Docker web services)
-        │
-        ├──────────────┬──────────────────┐
-        ▼              ▼                  ▼
-Neon PostgreSQL   Cloudflare R2     Upstash Redis (optional)
+        �
+        +---------------------------------+
+        ?              ?                  ?
+Neon PostgreSQL   Supabase Storage     Upstash Redis (optional)
 ```
 
 Services used:
 
-- Vercel — static Angular frontend
-- Render — API and Admin Docker web services (free plan, `$PORT`, `/health`)
-- Neon — PostgreSQL database (pooled runtime endpoint; direct endpoint for migrations)
-- Cloudflare R2 — private S3-compatible attachment storage
-- Upstash Redis — optional TLS cache; unset falls back to in-memory cache
+- Vercel � static Angular frontend
+- Render � API and Admin Docker web services (free plan, `$PORT`, `/health`)
+- Neon � PostgreSQL database (pooled runtime endpoint; direct endpoint for migrations)
+- Supabase Storage � private S3-compatible attachment storage
+- Upstash Redis � optional TLS cache; unset falls back to in-memory cache
 
 See `docs/runbooks/free-deployment.md` for environment variables, deploy order,
 Neon migration commands, cold-start caveats, and rollback.
@@ -1247,7 +1247,7 @@ Implemented capabilities include:
 - Organizations, teams, projects, issues, comments, and activity history
 - Sprints and Kanban board
 - SignalR realtime issue/comment/notification events
-- S3-compatible object storage (Cloudflare R2), email, and GitHub integrations
+- Supabase Storage via its S3-compatible API, email, and GitHub integrations
 - Redis-compatible distributed caching with local fallback
 - Rate limiting and persisted audit logging
 - Angular frontend tests and backend unit/integration tests
@@ -1294,17 +1294,17 @@ Development workflow:
 
 ```text
 Create Issue
-    ↓
+    ?
 Create Feature Branch
-    ↓
+    ?
 Implement Changes
-    ↓
+    ?
 Write Tests
-    ↓
+    ?
 Create Pull Request
-    ↓
+    ?
 Code Review
-    ↓
+    ?
 Merge
 ```
 

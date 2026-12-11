@@ -1,4 +1,4 @@
-﻿# DevFlow — Software Requirements Specification
+# DevFlow � Software Requirements Specification
 
 ## 1. Introduction
 
@@ -6,7 +6,7 @@ DevFlow is an enterprise-style Project and Issue Management SaaS application des
 
 The platform enables users to manage organizations, teams, projects, issues, sprints, comments, activity history, notifications, and third-party integrations.
 
-The application will be built using ASP.NET Core, Angular, PostgreSQL (Neon), Entity Framework Core, SignalR, Redis, Docker, GitHub Actions, and the Neon, Render, Vercel, Cloudflare R2, and Upstash free-tier services.
+The application will be built using ASP.NET Core, Angular, PostgreSQL (Neon), Entity Framework Core, SignalR, Redis, Docker, GitHub Actions, and the Neon, Render, Vercel, Supabase Storage, and Upstash free-tier services.
 
 ---
 
@@ -129,7 +129,7 @@ The system shall:
 
 The system shall support:
 
-* S3-compatible object storage (Cloudflare R2) for file attachments.
+* Supabase Storage via the S3-compatible API for file attachments.
 * Email notifications.
 * GitHub integration.
 * Retry mechanisms for failed external operations.
@@ -245,7 +245,7 @@ The system shall:
 * SignalR shall be used for real-time communication.
 * Docker shall be used for containerization.
 * GitHub Actions shall be used for CI/CD.
-* Neon, Render, Vercel, Cloudflare R2, and Upstash shall be used for production deployment.
+* Neon, Render, Vercel, Supabase Storage, and Upstash shall be used for production deployment.
 
 ---
 

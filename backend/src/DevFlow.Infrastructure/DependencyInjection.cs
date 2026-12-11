@@ -54,10 +54,20 @@ public static class DependencyInjection
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
-        // File storage: S3-compatible (R2 in production) when configured, else local disk (dev).
+        // File storage: Supabase Storage via S3 when configured, else local disk (dev).
+        // STORAGE_* env vars (Render) fill any Storage: fields left empty by configuration.
         var storageSection = configuration.GetSection(FileStorageSettings.SectionName);
         services.Configure<FileStorageSettings>(storageSection);
-        if (!string.IsNullOrWhiteSpace(storageSection["Endpoint"]))
+        services.PostConfigure<FileStorageSettings>(settings =>
+        {
+            settings.Endpoint = FirstNonEmpty(settings.Endpoint, Environment.GetEnvironmentVariable("STORAGE_ENDPOINT"));
+            settings.AccessKey = FirstNonEmpty(settings.AccessKey, Environment.GetEnvironmentVariable("STORAGE_ACCESS_KEY"));
+            settings.SecretKey = FirstNonEmpty(settings.SecretKey, Environment.GetEnvironmentVariable("STORAGE_SECRET_KEY"));
+            settings.Bucket = FirstNonEmpty(settings.Bucket, Environment.GetEnvironmentVariable("STORAGE_BUCKET"));
+            settings.Region = FirstNonEmpty(settings.Region, Environment.GetEnvironmentVariable("STORAGE_REGION"));
+        });
+        if (!string.IsNullOrWhiteSpace(storageSection["Endpoint"])
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("STORAGE_ENDPOINT")))
         {
             services.AddSingleton<IFileStorageService, S3FileStorageService>();
         }
@@ -159,6 +169,9 @@ public static class DependencyInjection
 
         services.AddSingleton<ICacheService, DistributedCacheService>();
     }
+
+    private static string FirstNonEmpty(string value, string? fallback) =>
+        !string.IsNullOrWhiteSpace(value) ? value : fallback ?? value;
 
     private static void AddIdentity(IServiceCollection services)
     {

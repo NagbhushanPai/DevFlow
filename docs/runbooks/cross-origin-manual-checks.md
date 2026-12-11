@@ -9,7 +9,7 @@ Run after the first production deploy (and after any CORS/cookie change). Requir
 - [ ] Hard-refresh while logged in → session restores (refresh cookie sent; `POST /api/auth/refresh` returns 200 with `x-devflow-client` request header present).
 - [ ] Create an issue in one tab → appears in a second tab without refresh (SignalR `issueCreated`).
 - [ ] Edit issue status → realtime update in the other tab (`issueUpdated`); comment → `commentAdded`; notification bell updates (`notificationCreated`).
-- [ ] Upload an attachment (if R2 configured) → downloads via the API origin without CORS errors.
+- [ ] Upload an attachment (if Supabase Storage is configured) → downloads via the API origin without CORS errors.
 - [ ] Log out → redirected to login; hard refresh stays logged out.
 - [ ] DevTools → Application → Cookies (API origin): `devflow_refresh` present with `SameSite=None; Secure; HttpOnly`, Path `/api/auth`.
 - [ ] WS frames visible in Network → WS tab for `wss://<render-host>/hubs/issues?access_token=...`; if WebSockets blocked, long-polling fallback still delivers events (`transport=longPolling`).
