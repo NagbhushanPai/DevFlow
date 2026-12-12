@@ -12,19 +12,21 @@
   --border-strong: #cdd3e0;
   --text: #16203a;
   --text-muted: #5d6781;
-  --text-subtle: #8a93a8;
+  --text-subtle: #667085;
   --primary: #3b5bdb;
   --primary-hover: #3049b8;
   --primary-soft: #e8edff;
   --primary-text: #2c47b8;
-  --danger: #d6336c;
+  --danger: #b42352;
+  --danger-button: #b42352;
+  --danger-button-hover: #961d43;
   --danger-soft: #ffe8ef;
-  --success: #2b8a3e;
+  --success: #237a3b;
   --success-soft: #e6f6ea;
-  --warning: #c77700;
+  --warning: #8a5700;
   --warning-soft: #fff4e0;
   --info-soft: #e7f5ff;
-  --info: #1c7ed6;
+  --info: #1666a8;
   --shadow-sm: 0 1px 2px rgb(22 32 58 / 6%);
   --shadow: 0 4px 18px rgb(22 32 58 / 8%);
   --shadow-lg: 0 18px 50px rgb(22 32 58 / 18%);
@@ -36,33 +38,33 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #0f1424;
-    --surface: #171d31;
-    --surface-2: #1c2339;
-    --surface-hover: #222a44;
-    --border: #2a3350;
-    --border-strong: #3a4566;
-    --text: #e6e9f2;
-    --text-muted: #a3abc2;
-    --text-subtle: #7882a0;
-    --primary: #5c7cfa;
-    --primary-hover: #748ffc;
-    --primary-soft: #222d55;
-    --primary-text: #a5b8ff;
-    --danger: #f06595;
-    --danger-soft: #3a1d2a;
-    --success: #51cf66;
-    --success-soft: #16301f;
-    --warning: #fcc419;
-    --warning-soft: #352b12;
-    --info-soft: #14283d;
-    --info: #74c0fc;
-    --shadow: 0 4px 18px rgb(0 0 0 / 35%);
-    --shadow-lg: 0 18px 50px rgb(0 0 0 / 55%);
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1424;
+  --surface: #171d31;
+  --surface-2: #1c2339;
+  --surface-hover: #222a44;
+  --border: #2a3350;
+  --border-strong: #3a4566;
+  --text: #e6e9f2;
+  --text-muted: #a3abc2;
+  --text-subtle: #a3abc2;
+  --primary: #4968db;
+  --primary-hover: #3f59bd;
+  --primary-soft: #222d55;
+  --primary-text: #a5b8ff;
+  --danger: #f06595;
+  --danger-button: #aa3b5f;
+  --danger-button-hover: #8f3152;
+  --danger-soft: #3a1d2a;
+  --success: #51cf66;
+  --success-soft: #16301f;
+  --warning: #fcc419;
+  --warning-soft: #352b12;
+  --info-soft: #14283d;
+  --info: #74c0fc;
+  --shadow: 0 4px 18px rgb(0 0 0 / 35%);
+  --shadow-lg: 0 18px 50px rgb(0 0 0 / 55%);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -101,7 +103,7 @@ code, .mono { font-family: var(--mono); font-size: .9em; }
   border-bottom: 1px solid var(--border);
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 750; font-size: 1.1rem; text-decoration: none; }
-.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4c6ef5, #15aabf); display: grid; place-items: center; color: #fff; font-size: .85rem; }
+.brand-mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #3554c7, #087f8c); display: grid; place-items: center; color: #fff; font-size: .85rem; }
 .main-nav { display: flex; gap: 4px; }
 .main-nav a { padding: 8px 12px; border-radius: var(--radius-sm); color: var(--text-muted); text-decoration: none; font-weight: 550; font-size: .92rem; }
 .main-nav a:hover { color: var(--text); background: var(--surface-hover); }
@@ -156,8 +158,8 @@ code, .mono { font-family: var(--mono); font-size: .9em; }
 .btn.secondary:hover:not(:disabled) { background: var(--surface-hover); }
 .btn.ghost { background: transparent; color: var(--text-muted); }
 .btn.ghost:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
-.btn.danger { background: var(--danger); }
-.btn.danger:hover:not(:disabled) { background: var(--danger); filter: brightness(.92); }
+.btn.danger { background: var(--danger-button); }
+.btn.danger:hover:not(:disabled) { background: var(--danger-button-hover); }
 .btn.danger-ghost { background: transparent; color: var(--danger); }
 .btn.danger-ghost:hover:not(:disabled) { background: var(--danger-soft); }
 .btn.sm { height: 30px; padding: 0 10px; font-size: .82rem; }
@@ -218,7 +220,7 @@ code, .mono { font-family: var(--mono); font-size: .9em; }
 .badge.role { background: var(--primary-soft); color: var(--primary-text); }
 .badge.sprint-2 { background: var(--success-soft); color: var(--success); }
 .badge.sprint-3 { background: var(--surface-hover); color: var(--text-subtle); }
-.count-pill { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: #fff; font-size: .7rem; font-weight: 700; display: inline-grid; place-items: center; }
+.count-pill { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger-button); color: #fff; font-size: .7rem; font-weight: 700; display: inline-grid; place-items: center; }
 
 /* ---------- Avatar ---------- */
 

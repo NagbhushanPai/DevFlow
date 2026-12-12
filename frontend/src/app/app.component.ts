@@ -8,6 +8,17 @@ import { AvatarComponent } from './shared/avatar.component';
 import { ConfirmDialogComponent, ToastHostComponent } from './shared/overlays.component';
 import { RelativeTimePipe } from './shared/pipes';
 
+type Theme = 'light' | 'dark';
+
+function getInitialTheme(): Theme {
+  const savedTheme = localStorage.getItem('devflow-theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') {
+    return savedTheme;
+  }
+
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -83,6 +94,16 @@ import { RelativeTimePipe } from './shared/pipes';
           </div>
         </div>
       }
+
+      <button
+        class="btn ghost icon theme-toggle"
+        type="button"
+        (click)="toggleTheme()"
+        [attr.aria-label]="theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
+        [attr.aria-pressed]="theme() === 'dark'"
+        [title]="theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
+        <span aria-hidden="true">{{ theme() === 'dark' ? '☀' : '☾' }}</span>
+      </button>
     </header>
 
     <main>
@@ -101,8 +122,11 @@ export class AppComponent {
 
   readonly openPanel = signal<'notifications' | 'user' | null>(null);
   readonly navOpen = signal(false);
+  readonly theme = signal<Theme>(getInitialTheme());
 
   constructor() {
+    this.applyTheme(this.theme());
+
     // Start/stop per-user services whenever the session appears or disappears.
     effect(() => {
       if (this.auth.isAuthenticated()) {
@@ -123,6 +147,16 @@ export class AppComponent {
 
   toggle(panel: 'notifications' | 'user'): void {
     this.openPanel.update(current => (current === panel ? null : panel));
+  }
+
+  toggleTheme(): void {
+    this.theme.update(current => current === 'dark' ? 'light' : 'dark');
+    this.applyTheme(this.theme());
+    localStorage.setItem('devflow-theme', this.theme());
+  }
+
+  private applyTheme(theme: Theme): void {
+    document.documentElement.dataset['theme'] = theme;
   }
 
   signOut(): void {

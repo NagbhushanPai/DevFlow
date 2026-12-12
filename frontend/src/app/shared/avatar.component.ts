@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-const PALETTE = ['#4c6ef5', '#15aabf', '#12b886', '#fab005', '#fd7e14', '#e64980', '#7950f2', '#228be6', '#40c057', '#be4bdb'];
+const PALETTE = ['#3b5bdb', '#087f8c', '#087f5b', '#9c6500', '#b85c00', '#c2255c', '#7950f2', '#1769aa', '#237a3b', '#9c36b5'];
 
 export function initials(name: string | null | undefined): string {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
