@@ -1,4 +1,4 @@
-# DevFlow — Software Requirements Specification
+ï»¿# DevFlow - Software Requirements Specification
 
 ## 1. Introduction
 
@@ -6,7 +6,12 @@ DevFlow is an enterprise-style Project and Issue Management SaaS application des
 
 The platform enables users to manage organizations, teams, projects, issues, sprints, comments, activity history, notifications, and third-party integrations.
 
-The application will be built using ASP.NET Core, Angular, PostgreSQL (Neon), Entity Framework Core, SignalR, Redis, Docker, GitHub Actions, and the Neon, Render, Vercel, Supabase Storage, and Upstash free-tier services.
+> **Status:** this specification describes the shipped MVP (Phases 1-17 complete).
+> Production deployment on free tiers is prepared and tracked as Phase 18 in
+> [`../Dev_Roadmap.md`](../Dev_Roadmap.md); see
+> [`runbooks/free-deployment.md`](runbooks/free-deployment.md).
+
+The application is built using ASP.NET Core (.NET 10), Angular 20, PostgreSQL (Neon in production), Entity Framework Core, SignalR, Redis, Docker, GitHub Actions CI, and the Neon, Render, Vercel, Supabase Storage, and Upstash free-tier services.
 
 ---
 
@@ -35,9 +40,11 @@ The system shall allow users to:
 
 * Register an account.
 * Log in using email and password.
-* Receive a JWT access token after successful authentication.
-* Access resources based on assigned roles and permissions.
-* Securely store passwords using password hashing.
+* Receive a short-lived JWT access token (15 minutes by default) after successful authentication; the SPA keeps it in memory only.
+* Stay signed in across page reloads via a rotating, hashed refresh token in an `HttpOnly` cookie (`devflow_refresh`, scoped to `/api/auth`); in cross-site hosting the cookie is `SameSite=None; Secure` and calls require the `X-DevFlow-Client` header.
+* Be locked out for 15 minutes after five failed sign-in attempts.
+* Access resources based on assigned roles and permissions (organization and project roles).
+* Securely store passwords using ASP.NET Core Identity hashing (min 8 chars with digit, lower, upper and symbol).
 
 ### 3.2 Organization Management
 
@@ -68,10 +75,11 @@ The system shall allow authorized users to:
 
 * Create projects.
 * View project details.
-* Update projects.
-* Archive projects.
+* Update projects (including setting the `Archived` status).
+* Delete projects.
 * Assign teams to projects.
 * Add members to projects.
+* Link an optional GitHub repository and view its live summary.
 * Search projects.
 * Filter projects.
 * Sort projects.
@@ -111,9 +119,10 @@ The system shall allow authorized users to:
 
 * Create sprints.
 * Update sprints.
+* Delete planned sprints (active sprints cannot be deleted).
 * Add issues to sprint backlogs.
 * Remove issues from sprint backlogs.
-* Start sprints.
+* Start sprints (at most one active sprint per project).
 * Complete sprints.
 * View sprint history.
 
@@ -124,14 +133,15 @@ The system shall:
 * Provide real-time issue updates.
 * Provide real-time comments.
 * Provide notifications using SignalR.
+* Group connections per project (`IssueHub.JoinProject` requires project membership); tokens arrive as `?access_token=` because browsers cannot set WebSocket headers.
 
 ### 3.9 Integrations
 
 The system shall support:
 
-* Supabase Storage via the S3-compatible API for file attachments.
-* Email notifications.
-* GitHub integration.
+* Supabase Storage via the S3-compatible API for file attachments (local-disk fallback for development).
+* Email notifications over SMTP, queued in the background with retries (no-op when SMTP is unconfigured).
+* GitHub integration: link a repository (`owner`/`name`) to a project and fetch its summary via the GitHub REST API with a resilience handler.
 * Retry mechanisms for failed external operations.
 * Failure handling for unavailable external services.
 
@@ -139,13 +149,11 @@ The system shall support:
 
 The system shall provide an administrative module using ASP.NET Core MVC, Razor Views, jQuery, and AJAX.
 
-Administrators shall be able to:
+Only users with the global `Admin` Identity role can access it. Administrators can:
 
-* View users.
-* View organizations.
-* Monitor application activity.
-* View administrative reports.
-* Perform authorized administrative operations.
+* View platform counts (organizations, active projects, open issues, audit events).
+* View recent audit activity (action, status code, user, IP).
+* Fetch report totals as JSON via jQuery AJAX (`GET /Admin/Reports`).
 
 ---
 
@@ -209,10 +217,10 @@ The system should:
 
 The system shall:
 
-* Implement structured application logging.
-* Provide health-check endpoints.
-* Integrate with centralized structured logging and platform log collection after deployment.
-* Record relevant application errors and operational events.
+* Implement structured application logging (Serilog).
+* Provide health-check endpoints (`/health` DB-free liveness, `/health/ready` database readiness).
+* Ship logs to the host platform (Render) in production.
+* Record relevant application errors and operational events, plus persisted audit logs for mutating requests.
 
 ---
 
@@ -244,7 +252,7 @@ The system shall:
 * REST APIs shall be used for standard client-server communication.
 * SignalR shall be used for real-time communication.
 * Docker shall be used for containerization.
-* GitHub Actions shall be used for CI/CD.
+* GitHub Actions shall be used for CI (deployment is manual via Render/Vercel).
 * Neon, Render, Vercel, Supabase Storage, and Upstash shall be used for production deployment.
 
 ---

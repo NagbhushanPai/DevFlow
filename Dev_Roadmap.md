@@ -1,5 +1,9 @@
 # Development Roadmap
 
+> Phases 1–17 are complete. Phase 18 (free-tier deployment provisioning and
+> verification) is the only open phase — see
+> [`docs/runbooks/free-deployment.md`](docs/runbooks/free-deployment.md).
+
 ## Phase 1 — Requirements and Planning
 
 - [x] Define requirements
@@ -134,11 +138,12 @@
 
 ## Phase 14 — Performance
 
-- [x] Redis caching
+- [x] Redis caching (in-memory fallback)
 - [x] Database indexing
-- [ ] Query optimization
+- [ ] Query optimization — benchmarking still open (indexes/projections shipped)
 - [x] Rate limiting
 - [x] Audit logging
+- [x] Accessible light/dark themes (frontend)
 
 ## Phase 15 — Legacy Admin Module
 
@@ -160,12 +165,14 @@
 
 - [x] Docker
 - [x] Docker Compose
-- [x] GitHub Actions
+- [x] GitHub Actions (CI only; deployment is manual)
 - [x] Automated builds
 - [x] Automated testing
-- [ ] Automated deployment
+- [ ] Automated deployment (manual by design for now)
 
 ## Phase 18 — Free-Tier Deployment
+
+Prepared (`render.yaml`, `vercel.json`, runbooks); provisioning/verification open:
 
 - [ ] Deploy frontend (Vercel)
 - [ ] Deploy backend (Render API + Admin)

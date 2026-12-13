@@ -1,761 +1,89 @@
 ﻿# DevFlow — Database Entities
 
-## 1. Overview
-
-This document defines the initial database entities for DevFlow.
-
-The database schema is designed to support:
-
-* Authentication
-* Organizations
-* Organization membership
-* Teams
-* Team membership
-* Projects
-* Project membership
-* Team assignment
-* Issues
-* Comments
-* Activity history
-* Sprints
-
-The initial database implementation will use:
-
-* PostgreSQL (Neon)
-* Entity Framework Core
-* Code First migrations
-
----
-
-# 2. Common Design Conventions
-
-## Primary Keys
-
-All primary entities shall use `Guid` identifiers.
-
-Example:
-
-```text
-Id : Guid
-```
-
-Benefits include:
-
-* IDs can be generated outside the database.
-* IDs are difficult to enumerate.
-* IDs work well in distributed systems.
-* IDs are suitable for public API identifiers.
-
----
-
-## Audit Fields
-
-Primary entities should contain the following fields where appropriate:
-
-```text
-CreatedAt : DateTimeOffset
-UpdatedAt : DateTimeOffset?
-```
-
-Entities that support soft deletion or archival may additionally contain:
-
-```text
-IsDeleted : bool
-DeletedAt : DateTimeOffset?
-```
-
-or:
-
-```text
-IsArchived : bool
-ArchivedAt : DateTimeOffset?
-```
-
-Soft deletion and archival should only be implemented where required by business rules.
-
----
-
-# 3. User
-
-Represents a registered DevFlow user.
-
-## Properties
-
-```text
-User
-----
-Id                  Guid
-Email               string
-NormalizedEmail     string
-PasswordHash        string
-FirstName           string
-LastName            string
-IsActive            bool
-CreatedAt           DateTimeOffset
-UpdatedAt           DateTimeOffset?
-```
-
-## Responsibilities
-
-A User can:
-
-* Authenticate with DevFlow.
-* Belong to multiple organizations.
-* Belong to multiple teams.
-* Participate in multiple projects.
-* Be assigned issues.
-* Create issues.
-* Create comments.
-
-## Important Note
-
-Passwords must never be stored directly.
-
-Only secure password hashes shall be persisted.
-
----
-
-# 4. Organization
-
-Represents a workspace containing teams, projects, and members.
-
-## Properties
-
-```text
-Organization
-------------
-Id                  Guid
-Name                string
-Slug                string
-Description         string?
-IsActive            bool
-CreatedAt           DateTimeOffset
-UpdatedAt           DateTimeOffset?
-```
-
-## Responsibilities
-
-An Organization can contain:
-
-* Organization members.
-* Teams.
-* Projects.
-
----
-
-# 5. OrganizationMember
-
-Represents membership between a User and Organization.
-
-This is a join entity containing additional membership information.
-
-## Properties
-
-```text
-OrganizationMember
-------------------
-Id                  Guid
-OrganizationId      Guid
-UserId              Guid
-Role                OrganizationRole
-JoinedAt            DateTimeOffset
-IsActive            bool
-```
-
-## Responsibilities
-
-OrganizationMember determines:
-
-* Whether a user belongs to an organization.
-* The user's organization-level role.
-* Whether the membership is currently active.
-
----
-
-# 6. Team
-
-Represents a team within an Organization.
-
-## Properties
-
-```text
-Team
-----
-Id                  Guid
-OrganizationId      Guid
-Name                string
-Description         string?
-IsActive            bool
-CreatedAt           DateTimeOffset
-UpdatedAt           DateTimeOffset?
-```
-
-## Responsibilities
-
-A Team:
-
-* Belongs to one organization.
-* Contains multiple members.
-* Can be assigned to multiple projects.
-
----
-
-# 7. TeamMember
-
-Represents membership between a User and Team.
-
-## Properties
-
-```text
-TeamMember
-----------
-Id                  Guid
-TeamId              Guid
-UserId              Guid
-JoinedAt            DateTimeOffset
-IsActive            bool
-```
-
-## Responsibilities
-
-TeamMember determines whether a user belongs to a team.
-
-A user must belong to the team's organization before joining the team.
-
----
-
-# 8. Project
-
-Represents a project managed within an Organization.
-
-## Properties
-
-```text
-Project
--------
-Id                  Guid
-OrganizationId      Guid
-Name                string
-Key                 string
-Description         string?
-Status              ProjectStatus
-StartDate           DateOnly?
-TargetEndDate       DateOnly?
-IsArchived          bool
-ArchivedAt          DateTimeOffset?
-CreatedAt           DateTimeOffset
-UpdatedAt           DateTimeOffset?
-NextIssueNumber     int
-```
-
-## Responsibilities
-
-A Project:
-
-* Belongs to one organization.
-* Contains project members.
-* May have assigned teams.
-* Contains issues.
-* Contains sprints.
-
-## Project Key
-
-Every project shall have a short human-readable key.
-
-Examples:
-
-```text
-DEV
-FLOW
-PAY
-AUTH
-```
-
-The project key may later be used when generating human-readable issue identifiers.
-
-Example:
-
-```text
-DEV-1
-DEV-2
-DEV-3
-```
-
----
-
-# 9. ProjectMember
-
-Represents membership between a User and Project.
-
-## Properties
-
-```text
-ProjectMember
--------------
-Id                  Guid
-ProjectId           Guid
-UserId              Guid
-Role                ProjectRole
-JoinedAt            DateTimeOffset
-IsActive            bool
-```
-
-## Responsibilities
-
-ProjectMember determines:
-
-* Whether a user can access the project.
-* The user's project-level role.
-
----
-
-# 10. ProjectTeam
-
-Represents the assignment of a Team to a Project.
-
-## Properties
-
-```text
-ProjectTeam
------------
-Id                  Guid
-ProjectId           Guid
-TeamId              Guid
-AssignedAt          DateTimeOffset
-```
-
-## Responsibilities
-
-ProjectTeam enables a many-to-many relationship between:
-
-```text
-Project <-> Team
-```
-
-A team may participate in multiple projects.
-
-A project may contain multiple teams.
-
----
-
-# 11. Issue
-
-Represents work tracked inside a Project.
-
-## Properties
-
-```text
-Issue
------
-Id                  Guid
-ProjectId           Guid
-SprintId            Guid?
-ReporterId          Guid
-AssigneeId          Guid?
-IssueNumber         int
-Title               string
-Description         string?
-Type                 IssueType
-Status               IssueStatus
-Priority             IssuePriority
-DueDate              DateOnly?
-CreatedAt            DateTimeOffset
-UpdatedAt            DateTimeOffset?
-```
-
-## Responsibilities
-
-An Issue:
-
-* Belongs to one project.
-* Is created by one user.
-* May be assigned to one user.
-* May belong to one sprint.
-* Contains comments.
-* Generates activity history.
-
----
-
-# 12. Issue Number
-
-Each issue shall have a project-specific sequential number.
-
-Example:
-
-```text
-DEV-1
-DEV-2
-DEV-3
-
-PAY-1
-PAY-2
-```
-
-The database stores:
-
-```text
-Project.Key = DEV
-Issue.IssueNumber = 42
-```
-
-The application displays:
-
-```text
-DEV-42
-```
-
-Issue numbers must be unique within a project.
-
----
-
-# 13. Comment
-
-Represents a comment added to an Issue.
-
-## Properties
-
-```text
-Comment
--------
-Id                  Guid
-IssueId             Guid
-AuthorId            Guid
-Content             string
-CreatedAt           DateTimeOffset
-UpdatedAt           DateTimeOffset?
-IsDeleted           bool
-DeletedAt           DateTimeOffset?
-```
-
-## Responsibilities
-
-A Comment:
-
-* Belongs to one issue.
-* Is created by one user.
-* May be edited.
-* May be soft deleted.
-
----
-
-# 14. ActivityHistory
-
-Represents an important change made to an Issue.
-
-## Properties
-
-```text
-ActivityHistory
----------------
-Id                  Guid
-IssueId             Guid
-ActorId             Guid?
-ActionType          ActivityType
-FieldName           string?
-OldValue            string?
-NewValue            string?
-CreatedAt           DateTimeOffset
-```
-
-## Responsibilities
-
-Activity history may record:
-
-* Issue creation.
-* Assignee changes.
-* Status changes.
-* Priority changes.
-* Sprint changes.
-* Issue updates.
-
-## ActorId
-
-`ActorId` is nullable to support future system-generated activities.
-
-Example:
-
-```text
-ActorId = null
-ActionType = SystemUpdate
-```
-
----
-
-# 15. Sprint
-
-Represents an Agile sprint belonging to a Project.
-
-## Properties
-
-```text
-Sprint
-------
-Id                  Guid
-ProjectId           Guid
-Name                string
-Goal                string?
-Status               SprintStatus
-StartDate            DateOnly?
-EndDate              DateOnly?
-CreatedAt            DateTimeOffset
-UpdatedAt            DateTimeOffset?
-```
-
-## Responsibilities
-
-A Sprint:
-
-* Belongs to one project.
-* Contains multiple issues.
-* Can be planned.
-* Can be started.
-* Can be completed.
-
----
-
-# 16. Initial Enums
-
-## OrganizationRole
-
-```text
-Owner
-Admin
-Member
-```
-
----
-
-## ProjectRole
-
-```text
-ProjectManager
-Developer
-```
-
----
-
-## ProjectStatus
-
-```text
-Planning
-Active
-Completed
-OnHold
-```
-
----
-
-## IssueType
-
-```text
-Task
-Bug
-Story
-```
-
----
-
-## IssueStatus
-
-```text
-Backlog
-Todo
-InProgress
-InReview
-Done
-```
-
----
-
-## IssuePriority
-
-```text
-Low
-Medium
-High
-Critical
-```
-
----
-
-## SprintStatus
-
-```text
-Planned
-Active
-Completed
-```
-
----
-
-## ActivityType
-
-```text
-Created
-Updated
-StatusChanged
-PriorityChanged
-AssigneeChanged
-SprintChanged
-CommentAdded
-CommentDeleted
-SystemUpdate
-```
-
----
-
-# 17. Initial Entity List
-
-The initial DevFlow database contains the following entities:
-
-```text
-User
-
-Organization
-OrganizationMember
-
-Team
-TeamMember
-
-Project
-ProjectMember
-ProjectTeam
-
-Issue
-Comment
-ActivityHistory
-
-Sprint
-```
-
-Total initial entities:
-
-```text
-12
-```
-
----
-
-# 18. Entity Ownership Hierarchy
-
-The primary ownership hierarchy is:
-
-```text
-Organization
-│
-├── OrganizationMembers
-│
-├── Teams
-│   └── TeamMembers
-│
-└── Projects
-    │
-    ├── ProjectMembers
-    │
-    ├── ProjectTeams
-    │
-    ├── Sprints
-    │
-    └── Issues
-        │
-        ├── Comments
-        │
-        └── ActivityHistory
-```
-
----
-
-# 19. Important Design Decisions
-
-## Use Explicit Join Entities
-
-DevFlow shall use explicit join entities instead of hidden Entity Framework Core many-to-many tables.
-
-Examples:
-
-```text
-OrganizationMember
-TeamMember
-ProjectMember
-ProjectTeam
-```
-
-This enables:
-
-* Additional metadata.
-* Authorization logic.
-* Audit information.
-* Future extensibility.
-
----
-
-## Use DateTimeOffset for Timestamps
-
-Database timestamps shall use:
-
-```text
-DateTimeOffset
-```
-
-instead of:
-
-```text
-DateTime
-```
-
-This provides explicit timezone offset information and is better suited for distributed applications.
-
----
-
-## Use DateOnly for Business Dates
-
-Fields that represent calendar dates rather than exact timestamps shall use:
-
-```text
-DateOnly
-```
-
-Examples:
-
-* Project StartDate.
-* Project TargetEndDate.
-* Issue DueDate.
-* Sprint StartDate.
-* Sprint EndDate.
-
----
-
-## Keep Domain Entities Independent
-
-Domain entities shall not contain:
-
-* Entity Framework Core attributes.
-* Provider-specific code.
-* API request models.
-* API response models.
-
-Database mappings shall be configured inside:
-
-```text
-DevFlow.Infrastructure
-```
-
-using Entity Framework Core Fluent API configurations.
-
----
-
-# 20. Future Entities
-
-The following entities may be introduced in later development phases:
-
-```text
-Attachment
-Notification
-RefreshToken
-AuditLog
-GitHubIntegration
-GitHubWebhookEvent
-EmailNotification
-```
-
-These entities shall not be introduced until their corresponding features are implemented.
+> Source of truth: domain entities in `backend/src/DevFlow.Domain/Entities`,
+> enums in `DevFlow.Domain/Enums`, users in
+> `DevFlow.Infrastructure/Identity/ApplicationUser.cs`, mappings in
+> `DevFlow.Infrastructure/Persistence/Configurations`. All keys are `Guid`;
+> `BaseEntity` adds `CreatedAtUtc` / `UpdatedAtUtc` (UTC `DateTime`). Enums are
+> persisted as strings (max 50) except where noted.
+
+## 1. Identity — `ApplicationUser : IdentityUser<Guid>`
+
+AspNetUsers table (IdentityCore): `Id`, `UserName`, `NormalizedUserName`,
+`Email`, `NormalizedEmail` (unique via Identity), `EmailConfirmed`,
+`PasswordHash`, `SecurityStamp`, `ConcurrencyStamp`, lead/lockout fields
+(`LockoutEnd`, `LockoutEnabled`, `AccessFailedCount`), `PhoneNumber`, plus:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `FirstName` | string(100), required | |
+| `LastName` | string(100), required | |
+
+Global Identity roles (seeded): `Admin`, `Manager`, `Developer`.
+Password policy: 8+ chars, digit + lower + upper + non-alphanumeric; unique
+email; lockout after 5 failures for 15 minutes.
+
+## 2. Organization aggregate
+
+| Entity | Fields (beyond `Id`, `CreatedAtUtc`, `UpdatedAtUtc?`) |
+| --- | --- |
+| `Organization` | `Name`, `Description?`, `OwnerId` (creator). *(No `Slug`/`IsActive`.)* |
+| `OrganizationMember` | `OrganizationId`, `UserId`, `Role` string(100): `Owner`\|`Admin`\|`Member` |
+| `Team` | `OrganizationId`, `Name`, `Description?` |
+| `TeamMember` | `TeamId`, `UserId`, `Role` string(100): `Lead`\|`Developer`\|`Viewer` |
+
+## 3. Project aggregate
+
+| Entity | Fields |
+| --- | --- |
+| `Project` | `OrganizationId`, `Name`(200), `Key`(20, globally unique, normalized uppercase 2–10 alnum), `Description?`(2000), `Status` (string enum, below), `OwnerId`, `NextIssueNumber` int = 1 (concurrency token), `GitHubRepositoryOwner?`(100), `GitHubRepositoryName?`(100). *(No dates/`IsArchived`; archiving is `Status=Archived`.)* |
+| `ProjectMember` | `ProjectId`, `UserId`, `Role` enum string(50), `JoinedAtUtc` |
+| `ProjectTeam` | `ProjectId`, `TeamId`, `AssignedAtUtc` |
+| `Sprint` | `ProjectId`, `Name`(200), `Goal?`(1000), `Status` enum string(50), `StartDateUtc?`/`EndDateUtc?` (`DateTime`) |
+| `Label` | `ProjectId`, `Name`(100), `Color?`(20) — persisted, no API yet |
+
+## 4. Issue aggregate
+
+| Entity | Fields |
+| --- | --- |
+| `Issue` | `ProjectId`, `SprintId?`, `ReporterId`, `AssigneeId?`, `IssueNumber` int, `Title`(300), `Description?`(5000), `Type`/`Status`/`Priority` enum strings(50), `IsDeleted`, `DeletedAtUtc?` (soft delete). *(No due date on the entity — see `docs/api.md` note.)* |
+| `Comment` | `IssueId`, `AuthorId`, `Content`(5000), `IsDeleted`, `DeletedAtUtc?` (soft delete) |
+| `IssueHistory` | `IssueId`, `ChangedById` (required), `FieldName`(100), `OldValue?`(2000), `NewValue?`(2000) — replaces the old `ActivityHistory`/`ActorId`/`ActionType` design; one row per tracked field change |
+| `Attachment` | `IssueId`, `UploadedById`, `FileName`(255), `StorageKey`(500, opaque private key), `ContentType`(255), `FileSize` long |
+| `IssueLabel` | `IssueId`, `LabelId` — persisted, no API yet |
+| `IssueLink` | `SourceIssueId`, `TargetIssueId`, `LinkType`(50) — persisted, no API yet |
+
+## 5. Notifications, sessions, audit
+
+| Entity | Fields |
+| --- | --- |
+| `Notification` | `UserId`, `Title`(200), `Message`(2000), `IsRead`, `ReadAtUtc?` |
+| `RefreshToken` | `UserId`, `TokenHash`(500, unique), `ExpiresAtUtc`, `RevokedAtUtc?` |
+| `AuditLog` | `UserId?`, `Action`(100), `HttpMethod`(10), `Path`(500), `StatusCode`, `IpAddress?`(100), `UserAgent?`(1000), `TraceId?`(100) |
+
+## 6. Enums (numeric values as in code; stored as strings)
+
+| Enum | Values |
+| --- | --- |
+| `IssueType` | Task=1, Bug=2, Story=3 *(no Improvement)* |
+| `IssueStatus` | Backlog=1, Todo=2, InProgress=3, InReview=4, Done=5, Cancelled=6 |
+| `IssuePriority` | Low=1, Medium=2, High=3, Critical=4 |
+| `ProjectStatus` | Planning=1, Active=2, OnHold=3, Completed=4, Archived=5 |
+| `SprintStatus` | Planned=1, Active=2, Completed=3, Cancelled=4 |
+| `ProjectMemberRole` | Manager=1, Developer=2, Viewer=3 (lower = stronger) |
+
+Organization/team roles are validated string constants, not enums.
+
+## 7. Design decisions
+
+- Explicit join entities (`OrganizationMember`, `TeamMember`, `ProjectMember`,
+  `ProjectTeam`, `IssueLabel`) instead of implicit many-to-many tables.
+- UTC `DateTime` everywhere (`CreatedAtUtc` …); EF value converters normalize
+  to UTC on write. Sprint dates are timestamps, not `DateOnly`.
+- Issue numbers: `Project.NextIssueNumber` is a concurrency token, so
+  concurrent creation retries instead of colliding; `(ProjectId, IssueNumber)`
+  is unique and displayed as `{Key}-{IssueNumber}` (e.g. `WEB-42`).
+- Attachments store an opaque `StorageKey`, never a public URL; bytes live in
+  Supabase S3 or local disk and are served only through the authorized API.
+- Labels/links are persisted but have no endpoints/UI yet — do not document
+  them as features.

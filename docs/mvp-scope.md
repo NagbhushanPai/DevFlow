@@ -1,6 +1,11 @@
 ﻿
 # DevFlow — MVP Scope
 
+> **Status (historical):** the MVP below shipped in Phases 1–9; the previously
+> post-MVP items (Kanban, sprints, SignalR, storage, email/GitHub, Redis,
+> legacy admin, CI/Docker) are now implemented. Production deployment is
+> Phase 18 — see [`../Dev_Roadmap.md`](../Dev_Roadmap.md).
+
 ## 1. Purpose
 
 The purpose of the DevFlow MVP is to deliver a functional project and issue management application demonstrating the application's core business value.
@@ -123,22 +128,24 @@ Included:
 
 ---
 
-## 3. Features Excluded from MVP
+## 3. Features Excluded from MVP (now implemented except deployment)
 
-The following features shall be developed after MVP completion:
+The following were developed after MVP completion and are implemented today,
+except production deployment provisioning/verification (Phase 18):
 
 * Kanban drag-and-drop.
 * Sprint management.
 * SignalR.
 * Real-time notifications.
-* S3-compatible object storage after MVP.
-* Email integration.
-* GitHub integration.
-* Redis caching.
-* Advanced performance optimization.
-* Legacy administration module.
-* Full production CI/CD.
-* Cloud production deployment.
+* S3-compatible object storage (Supabase Storage; local-disk fallback).
+* Email integration (SMTP, background queue).
+* GitHub integration (repository link + summary).
+* Redis caching (with in-memory fallback).
+* Advanced performance optimization (indexes, DTO projections, pagination, caching).
+* Legacy administration module (MVC/Razor/jQuery/AJAX).
+* CI (GitHub Actions; deployment remains manual).
+* ~~Cloud production deployment~~ — prepared (`render.yaml`, `vercel.json`,
+  runbooks), not yet provisioned/verified.
 
 ---
 
@@ -186,17 +193,8 @@ The MVP should demonstrate:
 
 ---
 
-## 6. Post-MVP Development
+## 6. Post-MVP Development (implemented; deployment pending)
 
-After MVP completion, development shall continue with:
-
-1. Kanban board.
-2. Sprint management.
-3. Real-time collaboration.
-4. Third-party integrations.
-5. Performance optimization.
-6. Legacy administrative module.
-7. Expanded automated testing.
-8. Docker-based deployment.
-9. CI/CD.
-10. Cloud production deployment.
+Items 1–9 are implemented. Remaining: item 10, cloud production deployment —
+see [`runbooks/free-deployment.md`](runbooks/free-deployment.md) and Phase 18 in
+[`../Dev_Roadmap.md`](../Dev_Roadmap.md).

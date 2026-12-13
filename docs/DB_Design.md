@@ -1,21 +1,12 @@
-# Database Design (Phase 2)
+# Database Design — superseded
 
-Entities: User, Organization, OrganizationMember, Team, TeamMember, Project, ProjectTeam, Issue
+This Phase-2 stub described a SQL Server design that was never implemented
+(`dbo` schema, `Slug`, per-org project keys). The implemented PostgreSQL model
+lives in:
 
-Constraints:
-- PK: all Id as UNIQUEIDENTIFIER (Guid)
-- FK constraints for all relations
-- User.Email unique
-- Organization.Slug unique per org
-- Project.Name + OrgId unique
+- [`databases/entities.md`](databases/entities.md)
+- [`databases/constraints.md`](databases/constraints.md)
 
-Indexes:
-- IX_User_Email (unique)
-- IX_Organization_Slug (unique)
-- IX_Project_OrgId_Name (nonclustered unique)
-- IX_Issue_ProjectId_Status_Priority (for filtering)
-- IX_Team_OrgId (for lookup)
-
-Notes:
-- Soft-delete via IsDeleted boolean on major entities
-- Use schema dbo
+See [`databases/relationships.md`](databases/relationships.md),
+[`databases/indexes.md`](databases/indexes.md) and
+[`databases/er-diagram.md`](databases/er-diagram.md).

@@ -1,263 +1,191 @@
-# DevFlow — Entity Relationship Diagram
+﻿# DevFlow — Entity Relationship Diagram
 
-## 1. Overview
-
-This document contains the initial Entity Relationship Diagram for the DevFlow database.
-
-The diagram uses Mermaid syntax and can be rendered by GitHub and compatible Markdown tools.
-
----
-
-# 2. Entity Relationship Diagram
+> Source: `backend/src/DevFlow.Domain/Entities` +
+> `DevFlow.Infrastructure/Persistence/Configurations`. `<missing>` marks
+> fields that do not exist yet (e.g. labels/links are persisted but have no
+> API). Timestamps are `CreatedAtUtc`/`UpdatedAtUtc` (`DateTime`, UTC).
 
 ```mermaid
 erDiagram
+    APPLICATION_USER ||--o{ ORGANIZATION_MEMBER : belongs_to
+    ORGANIZATION ||--o{ ORGANIZATION_MEMBER : contains
+    ORGANIZATION ||--o{ TEAM : contains
+    APPLICATION_USER ||--o{ TEAM_MEMBER : joins
+    TEAM ||--o{ TEAM_MEMBER : contains
+    ORGANIZATION ||--o{ PROJECT : owns
+    APPLICATION_USER ||--o{ PROJECT_MEMBER : participates
+    PROJECT ||--o{ PROJECT_MEMBER : contains
+    TEAM ||--o{ PROJECT_TEAM : assigned_to
+    PROJECT ||--o{ PROJECT_TEAM : contains
+    PROJECT ||--o{ ISSUE : contains
+    PROJECT ||--o{ SPRINT : contains
+    SPRINT ||--o{ ISSUE : contains
+    APPLICATION_USER ||--o{ ISSUE : reports
+    APPLICATION_USER ||--o{ ISSUE : assigned_to
+    ISSUE ||--o{ COMMENT : contains
+    APPLICATION_USER ||--o{ COMMENT : writes
+    ISSUE ||--o{ ATTACHMENT : contains
+    APPLICATION_USER ||--o{ ATTACHMENT : uploads
+    ISSUE ||--o{ ISSUE_HISTORY : records
+    APPLICATION_USER ||--o{ ISSUE_HISTORY : changes
+    PROJECT ||--o{ LABEL : contains
+    LABEL ||--o{ ISSUE_LABEL : tagged_with
+    ISSUE ||--o{ ISSUE_LABEL : tagged_with
+    ISSUE ||--o{ ISSUE_LINK : links_from
+    ISSUE ||--o{ ISSUE_LINK : links_to
+    APPLICATION_USER ||--o{ NOTIFICATION : receives
+    APPLICATION_USER ||--o{ REFRESH_TOKEN : owns
+    APPLICATION_USER ||--o{ AUDIT_LOG : performs
 
-    USER {
+    APPLICATION_USER {
         Guid Id PK
         string Email
         string NormalizedEmail
         string PasswordHash
         string FirstName
         string LastName
-        bool IsActive
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
+        DateTimeOffset LockoutEnd
     }
-
     ORGANIZATION {
         Guid Id PK
         string Name
-        string Slug
         string Description
-        bool IsActive
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
+        Guid OwnerId FK
     }
-
     ORGANIZATION_MEMBER {
         Guid Id PK
-        Guid OrganizationId FK
+        Guid OrganizationId FK "unique with UserId"
         Guid UserId FK
-        int Role
-        DateTimeOffset JoinedAt
-        bool IsActive
+        string Role "Owner/Admin/Member"
     }
-
     TEAM {
         Guid Id PK
         Guid OrganizationId FK
         string Name
         string Description
-        bool IsActive
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
     }
-
     TEAM_MEMBER {
         Guid Id PK
-        Guid TeamId FK
+        Guid TeamId FK "unique with UserId"
         Guid UserId FK
-        DateTimeOffset JoinedAt
-        bool IsActive
+        string Role "Lead/Developer/Viewer"
     }
-
     PROJECT {
         Guid Id PK
         Guid OrganizationId FK
         string Name
-        string Key
+        string Key "unique, global"
         string Description
-        int Status
-        DateOnly StartDate
-        DateOnly TargetEndDate
-        int NextIssueNumber
-        bool IsArchived
-        DateTimeOffset ArchivedAt
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
-        byte RowVersion
+        string Status "string enum"
+        Guid OwnerId FK
+        int NextIssueNumber "concurrency token"
+        string GitHubRepositoryOwner
+        string GitHubRepositoryName
     }
-
     PROJECT_MEMBER {
         Guid Id PK
-        Guid ProjectId FK
+        Guid ProjectId FK "unique with UserId"
         Guid UserId FK
-        int Role
-        DateTimeOffset JoinedAt
-        bool IsActive
+        int Role "Manager/Developer/Viewer"
+        DateTime JoinedAtUtc
     }
-
     PROJECT_TEAM {
         Guid Id PK
-        Guid ProjectId FK
+        Guid ProjectId FK "unique with TeamId"
         Guid TeamId FK
-        DateTimeOffset AssignedAt
+        DateTime AssignedAtUtc
     }
-
-    ISSUE {
+    SPRINT {
         Guid Id PK
         Guid ProjectId FK
+        string Name
+        string Goal
+        string Status
+        DateTime StartDateUtc
+        DateTime EndDateUtc
+    }
+    ISSUE {
+        Guid Id PK
+        Guid ProjectId FK "unique with IssueNumber"
         Guid SprintId FK
         Guid ReporterId FK
         Guid AssigneeId FK
         int IssueNumber
         string Title
         string Description
-        int Type
-        int Status
-        int Priority
-        DateOnly DueDate
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
+        string Type
+        string Status
+        string Priority
+        bool IsDeleted
     }
-
     COMMENT {
         Guid Id PK
         Guid IssueId FK
         Guid AuthorId FK
         string Content
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
         bool IsDeleted
-        DateTimeOffset DeletedAt
     }
-
-    ACTIVITY_HISTORY {
+    ISSUE_HISTORY {
         Guid Id PK
         Guid IssueId FK
-        Guid ActorId FK
-        int ActionType
+        Guid ChangedById FK
         string FieldName
         string OldValue
         string NewValue
-        DateTimeOffset CreatedAt
     }
-
-    SPRINT {
+    ATTACHMENT {
         Guid Id PK
-        Guid ProjectId FK
-        string Name
-        string Goal
-        int Status
-        DateOnly StartDate
-        DateOnly EndDate
-        DateTimeOffset CreatedAt
-        DateTimeOffset UpdatedAt
+        Guid IssueId FK
+        Guid UploadedById FK
+        string FileName
+        string StorageKey
+        string ContentType
+        long FileSize
     }
-
-
-    USER ||--o{ ORGANIZATION_MEMBER : belongs_to
-    ORGANIZATION ||--o{ ORGANIZATION_MEMBER : contains
-
-    ORGANIZATION ||--o{ TEAM : contains
-    USER ||--o{ TEAM_MEMBER : joins
-    TEAM ||--o{ TEAM_MEMBER : contains
-
-    ORGANIZATION ||--o{ PROJECT : owns
-
-    USER ||--o{ PROJECT_MEMBER : participates
-    PROJECT ||--o{ PROJECT_MEMBER : contains
-
-    TEAM ||--o{ PROJECT_TEAM : assigned
-    PROJECT ||--o{ PROJECT_TEAM : contains
-
-    PROJECT ||--o{ ISSUE : contains
-
-    USER ||--o{ ISSUE : reports
-    USER ||--o{ ISSUE : assigned_to
-
-    PROJECT ||--o{ SPRINT : contains
-    SPRINT ||--o{ ISSUE : contains
-
-    ISSUE ||--o{ COMMENT : contains
-    USER ||--o{ COMMENT : writes
-
-    ISSUE ||--o{ ACTIVITY_HISTORY : generates
-    USER ||--o{ ACTIVITY_HISTORY : performs
+    LABEL {
+        Guid Id PK
+        Guid ProjectId FK "unique with Name"
+        string Name
+        string Color
+    }
+    ISSUE_LABEL {
+        Guid Id PK
+        Guid IssueId FK "unique with LabelId"
+        Guid LabelId FK
+    }
+    ISSUE_LINK {
+        Guid Id PK
+        Guid SourceIssueId FK
+        Guid TargetIssueId FK
+        string LinkType
+    }
+    NOTIFICATION {
+        Guid Id PK
+        Guid UserId FK
+        string Title
+        string Message
+        bool IsRead
+        DateTime ReadAtUtc
+    }
+    REFRESH_TOKEN {
+        Guid Id PK
+        Guid UserId FK
+        string TokenHash "unique"
+        DateTime ExpiresAtUtc
+        DateTime RevokedAtUtc
+    }
+    AUDIT_LOG {
+        Guid Id PK
+        Guid UserId FK
+        string Action
+        string HttpMethod
+        string Path
+        int StatusCode
+        string IpAddress
+        string TraceId
+    }
 ```
 
----
-
-# 3. Core Ownership Hierarchy
-
-```text
-Organization
-│
-├── OrganizationMember
-│
-├── Team
-│   └── TeamMember
-│
-└── Project
-    │
-    ├── ProjectMember
-    │
-    ├── ProjectTeam
-    │
-    ├── Sprint
-    │   └── Issue
-    │
-    └── Issue
-        ├── Comment
-        └── ActivityHistory
-```
-
----
-
-# 4. Many-to-Many Relationships
-
-DevFlow contains the following many-to-many relationships:
-
-```text
-User <-> Organization
-
-implemented through:
-
-OrganizationMember
-```
-
-```text
-User <-> Team
-
-implemented through:
-
-TeamMember
-```
-
-```text
-User <-> Project
-
-implemented through:
-
-ProjectMember
-```
-
-```text
-Team <-> Project
-
-implemented through:
-
-ProjectTeam
-```
-
-Explicit join entities are used to support metadata, authorization, auditing, and future extensibility.
-
----
-
-# 5. Important Schema Rules
-
-The following rules must be maintained:
-
-* OrganizationMember User and Organization combination must be unique.
-* TeamMember User and Team combination must be unique.
-* ProjectMember User and Project combination must be unique.
-* ProjectTeam Team and Project combination must be unique.
-* Project Key must be unique within an Organization.
-* Issue Number must be unique within a Project.
-* Team members must belong to the Team's Organization.
-* Project members must belong to the Project's Organization.
-* Assigned Teams and Projects must belong to the same Organization.
-* Sprint and Issue must belong to the same Project.
-* Issue Assignees must have Project access.
-* Organizations must retain at least one Owner.
+Ownership hierarchy: Organization → Teams/Projects → (Members, ProjectTeams,
+Sprints, Issues → Comments, Attachments, IssueHistory, IssueLabels, IssueLinks).
+See [`relationships.md`](relationships.md) for delete behavior.

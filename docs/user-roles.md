@@ -1,158 +1,75 @@
 # DevFlow — User Roles and Permissions
 
-## 1. Overview
+Authorization is enforced by the backend (`OrganizationAuthorizationService`,
+`ProjectAuthorizationService`); the Angular UI only mirrors it for display.
+Authentication alone grants nothing — organization/project membership does.
 
-DevFlow uses role-based and policy-based authorization.
+## 1. Role sets (as implemented)
 
-Permissions depend on:
+| Level | Roles (source) | Stored as |
+| --- | --- | --- |
+| Global Identity roles (`Roles`, seeded on startup) | `Admin`, `Manager`, `Developer` | Identity roles; issued as JWT role claims |
+| Organization membership (`OrganizationRoles`) | `Owner`, `Admin`, `Member` | `OrganizationMember.Role` (string, max 100) |
+| Team membership (`TeamRoles`) | `Lead`, `Developer`, `Viewer` | `TeamMember.Role` (string, max 100) |
+| Project membership (`ProjectMemberRole` enum) | `Manager` (1), `Developer` (2), `Viewer` (3) — lower = stronger | `ProjectMember.Role` (string conversion) |
 
-* User authentication status.
-* Organization membership.
-* Organization role.
-* Project membership.
-* Resource ownership.
+## 2. Global roles
 
----
+- **`Admin`** — the only role that can sign in to the legacy Admin portal
+  (`/Account/Login`, fallback policy in `DevFlow.Admin/Program.cs`). The demo
+  admin also holds `Manager`.
+- **`Manager` / `Developer`** — Identity roles carried in the JWT; no endpoint
+  currently gates on them directly (project/organization roles govern access).
 
-## 2. System Roles
+## 3. Organization roles
 
-### 2.1 System Administrator
+| Capability | Owner | Admin | Member |
+| --- | --- | --- | --- |
+| View organization, teams, members | ✓ | ✓ | ✓ |
+| Update organization settings | ✓ | ✓ | — |
+| Create/update/delete teams; manage team members | ✓ | ✓ | — |
+| Manage organization members (add/remove/change role) | ✓ | — | — |
+| Delete the organization | ✓ | — | — |
+| Create projects | ✓ | ✓ | — |
 
-The System Administrator manages platform-level operations.
+Guardrails (`OrganizationManagementService`):
 
-Permissions include:
+- Creating an organization makes the creator its `Owner`.
+- Only `Admin`/`Member` may be assigned through the API — `Owner` cannot be
+  granted or changed that way.
+- The owner's role cannot be changed and the owner cannot be removed, so an
+  organization always retains an owner.
+- Member/team membership changes are idempotent upserts.
+- Team/project members must already belong to the organization.
 
-* View users.
-* View organizations.
-* Monitor system activity.
-* Access administrative reports.
-* View application health information.
-* Perform authorized administrative operations.
+## 4. Project roles and effective role
 
-System Administrators do not automatically participate in organization projects.
+Effective role = explicit `ProjectMember` role, raised to `Manager` when the
+user is an organization `Owner`/`Admin` of the project's organization (even
+without a project membership row). This also applies to SignalR group joins.
 
----
+| Capability | Manager | Developer | Viewer |
+| --- | --- | --- | --- |
+| Read project, issues, comments, history, sprints, board, attachments | ✓ | ✓ | ✓ |
+| Create/update issues, move cards on the board, comment, upload attachments | ✓ | ✓ | — |
+| Delete own issues/comments/attachments | ✓ | ✓ (own only) | — |
+| Update project, manage members/teams, link GitHub repo | ✓ | — | — |
+| Sprint create/edit/delete/start/complete; backlog assignment | ✓ | — | — |
+| Delete the project | ✓ | — | — |
 
-## 3. Organization Roles
+Additional rules:
 
-### 3.1 Organization Owner
+- Project lists include projects where the user is a member, plus every project
+  in organizations they own/administer.
+- The project owner must remain a `Manager` and cannot be removed.
+- Assigning a team to a project does **not** grant its members project access.
+- Deleting an attachment requires `Developer`+; only the uploader or a
+  `Manager` may delete it. Comment deletion is author-only (soft delete).
+- Issue creation requires `Developer`+ and assigns the next per-project number
+  via the concurrency-token `NextIssueNumber`.
 
-The Organization Owner has the highest level of authority within an organization.
+## 5. Principles
 
-Permissions include:
-
-* View organization.
-* Update organization.
-* Manage organization members.
-* Assign organization roles.
-* Create teams.
-* Update teams.
-* Delete or deactivate teams.
-* Create projects.
-* Update projects.
-* Archive projects.
-* Manage project membership.
-
-Every organization must have at least one owner.
-
----
-
-### 3.2 Organization Admin
-
-The Organization Admin assists with organization management.
-
-Permissions include:
-
-* View organization.
-* Manage organization members where permitted.
-* Create teams.
-* Update teams.
-* Manage team membership.
-* Create projects.
-* Manage projects.
-
-Organization Admins cannot perform owner-only operations.
-
----
-
-### 3.3 Organization Member
-
-An Organization Member is a standard member of an organization.
-
-Permissions include:
-
-* View authorized organization information.
-* View teams they are allowed to access.
-* Access projects where they have membership or permission.
-* Create and update issues where permitted.
-* Add comments.
-* Participate in sprints.
-
----
-
-## 4. Project Roles
-
-### 4.1 Project Manager
-
-Permissions include:
-
-* Manage project information.
-* Manage project members.
-* Assign teams.
-* Create issues.
-* Assign issues.
-* Manage sprints.
-* Start sprints.
-* Complete sprints.
-* Manage issue priorities and statuses.
-
----
-
-### 4.2 Developer
-
-Permissions include:
-
-* View assigned projects.
-* View issues.
-* Create issues where permitted.
-* Update assigned issues.
-* Add comments.
-* Update issue statuses.
-* Participate in sprints.
-
----
-
-## 5. Authorization Principles
-
-DevFlow shall follow these authorization principles:
-
-* Authentication alone does not grant access to organization resources.
-* Users must belong to an organization before accessing its protected resources.
-* Organization roles shall control organization-level operations.
-* Project membership shall control access to project resources.
-* Resource ownership and membership shall be verified by backend authorization policies.
-* Frontend route guards shall improve user experience but shall not replace backend authorization.
-* Every protected operation must be authorized by the backend API.
-
----
-
-## 6. Initial Role Model
-
-The initial implementation shall support:
-
-### Platform Level
-
-* System Administrator
-
-### Organization Level
-
-* Owner
-* Admin
-* Member
-
-### Project Level
-
-* Project Manager
-* Developer
-
-The role model may be expanded after the MVP is completed.
+- Backend authorization is authoritative; frontend guards are UX only.
+- Team assignment and project membership are separate concepts.
+- Organization membership is the tenancy boundary for teams and projects.

@@ -1,5 +1,10 @@
 # DevFlow — User Stories
 
+> **Status:** stories US-AUTH-001 … US-OPS-004 are implemented except automated
+> deployment (US-OPS-003 — deployment is manual; see
+> [`runbooks/free-deployment.md`](runbooks/free-deployment.md)) and production
+> health monitoring is platform logs + `/health` endpoints (US-OPS-004).
+
 ## 1. Authentication
 
 ### US-AUTH-001
@@ -24,15 +29,19 @@ As a user, I want to create an organization so that I can manage teams and proje
 
 ### US-ORG-002
 
-As an Organization Owner, I want to update organization details so that organization information remains accurate.
+As an Organization Owner or Admin, I want to update organization details so that organization information remains accurate.
 
 ### US-ORG-003
 
-As an Organization Owner or authorized Admin, I want to add users to the organization so that they can collaborate.
+As a user, I want to create an organization and become its Owner so that I can manage its teams and projects.
+
+### US-ORG-006
+
+As an Organization Owner, I want to add users to the organization so that they can collaborate.
 
 ### US-ORG-004
 
-As an authorized administrator, I want to remove organization members so that I can control organization access.
+As an Organization Owner, I want to remove organization members so that I can control organization access.
 
 ### US-ORG-005
 
@@ -44,7 +53,7 @@ As an organization member, I want to view the organizations I belong to so that 
 
 ### US-TEAM-001
 
-As an authorized organization member, I want to create teams so that users can be grouped effectively.
+As an Organization Owner or Admin, I want to create teams so that users can be grouped effectively.
 
 ### US-TEAM-002
 
@@ -64,7 +73,7 @@ As a team member, I want to view my teams so that I can access relevant projects
 
 ### US-PROJ-001
 
-As an authorized user, I want to create projects so that work can be organized.
+As an Organization Owner or Admin, I want to create projects so that work can be organized.
 
 ### US-PROJ-002
 
@@ -200,7 +209,7 @@ As a user, I want to receive email notifications so that I can remain informed o
 
 ### US-INT-003
 
-As a project member, I want to connect project activity with GitHub so that development activity can be integrated with DevFlow.
+As a project Manager, I want to link a GitHub repository to a project and see its summary (description, open issues, default branch) so that development activity can be integrated with DevFlow.
 
 ---
 
@@ -208,7 +217,7 @@ As a project member, I want to connect project activity with GitHub so that deve
 
 ### US-ADMIN-001
 
-As a System Administrator, I want to view registered users so that I can administer the platform.
+As a user with the global Admin role, I want to view platform counts (organizations, active projects, open issues, audit events) so that I can administer the platform.
 
 ### US-ADMIN-002
 
@@ -232,8 +241,8 @@ As a developer, I want automated tests so that regressions can be detected.
 
 ### US-OPS-003
 
-As a development team, I want automated deployment so that releases are repeatable and reliable.
+As a development team, I want repeatable deployment so that releases are reliable. (Deployment is currently manual via the Render/Vercel dashboards and `render.yaml`/`vercel.json`; CI validates but does not deploy.)
 
 ### US-OPS-004
 
-As an operator, I want health monitoring and application telemetry so that production issues can be detected.
+As an operator, I want health monitoring and application telemetry so that production issues can be detected. (Implemented as `/health` + `/health/ready` endpoints and structured platform logs; no external monitoring service.)
