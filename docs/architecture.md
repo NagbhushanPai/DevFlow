@@ -13,10 +13,10 @@ The backend consists of four primary projects:
 
 Additional applications include:
 
-* Angular frontend.
-* ASP.NET Core MVC legacy administration module.
-* Unit test project.
-* Integration test project.
+* Angular 20 frontend (standalone components, lazy-loaded routes).
+* `DevFlow.Admin` — ASP.NET Core MVC legacy administration module (Razor, jQuery, AJAX).
+* Unit test project (`backend/tests/DevFlow.UnitTests`).
+* Integration test project (`backend/tests/DevFlow.IntegrationTests`).
 
 ---
 
@@ -94,19 +94,14 @@ Responsibilities include:
 * Domain rules.
 * Domain events where required.
 
-Example entities may include:
+Entities (all in `DevFlow.Domain/Entities`, `Guid` keys, `CreatedAtUtc`):
 
-* User.
-* Organization.
-* OrganizationMember.
-* Team.
-* TeamMember.
-* Project.
-* ProjectMember.
-* Issue.
-* Comment.
-* Sprint.
-* ActivityHistory.
+* Organization, OrganizationMember, Team, TeamMember.
+* Project, ProjectMember, ProjectTeam, Sprint.
+* Issue, Comment, IssueHistory, Attachment.
+* Label, IssueLabel, IssueLink (persisted; no API/UI yet), Notification,
+  RefreshToken, AuditLog.
+* `ApplicationUser : IdentityUser<Guid>` lives in Infrastructure (Identity).
 
 The Domain project must not contain:
 
@@ -209,11 +204,16 @@ Responsibilities include:
 * Kanban board.
 * Sprint management.
 * Notifications.
-* API communication.
+* API communication (same-origin `/api` locally; `API_BASE_URL` runtime config
+  in production/Vercel).
 * Client-side route guards.
 * Client-side error handling.
+* Accessible light/dark themes (`:root[data-theme]` CSS variables, OS preference
+  first, toggle persisted to `localStorage` key `devflow-theme`).
 
-The Angular frontend communicates with DevFlow.API.
+The Angular frontend communicates with DevFlow.API. Routes: `/login`,
+`/register`, `/dashboard`, `/organizations[/:id]`, `/projects`,
+`/projects/:id/{issues,issues/:issueId,board,sprints,settings}`.
 
 ---
 
@@ -239,36 +239,42 @@ Responsibilities include:
 
 ## 10. Data Storage
 
-PostgreSQL (Neon) shall be the primary relational database.
+PostgreSQL is the primary relational database (Neon in production, local
+Postgres via Docker Compose for development). Entity Framework Core (Npgsql)
+handles access, Fluent-API mapping, migrations, queries and transactions.
+Timestamps are stored as UTC `DateTime` (`CreatedAtUtc`/`UpdatedAtUtc` on
+`BaseEntity`); persisted enums are stored as strings (max 50).
 
-Entity Framework Core shall be used for:
-
-* Database access.
-* Entity mapping.
-* Migrations.
-* Query execution.
-* Transaction management.
-
-Redis may be introduced after MVP completion for appropriate caching scenarios.
+Caching uses `ICacheService` over Redis (`ConnectionStrings:Redis` or Upstash
+`REDIS_CONNECTION_STRING`) with a distributed in-memory fallback when neither is
+set. There is no SignalR backplane, so a single API instance is assumed.
+Attachments use Supabase Storage via its S3-compatible API when `STORAGE_*` is
+configured, otherwise local disk (development only — not durable on Render).
 
 ---
 
 ## 11. Authentication and Authorization
 
-Authentication shall use:
+Implemented with ASP.NET Core Identity:
 
-* Secure password hashing.
-* JWT access tokens.
+* Passwords: Identity hashing; min 8 chars, digit/lower/upper/non-alphanumeric;
+  unique emails; lockout after 5 failures for 15 minutes.
+* Access tokens: short-lived JWTs (15 min default) returned in the response body
+  and kept in memory by the SPA; SignalR accepts `?access_token=` on `/hubs/*`.
+* Refresh tokens: opaque, stored hashed (`RefreshToken.TokenHash`), sent as the
+  `devflow_refresh` HttpOnly cookie scoped to `/api/auth`, rotated on every use;
+  replaying a rotated token revokes the user's sessions. In cross-site mode
+  (`Cookies:CrossSite=true`, e.g. Vercel → Render) the cookie is
+  `SameSite=None; Secure` and cookie-authenticated calls require the
+  `X-DevFlow-Client: devflow-web` header as CSRF defence.
+* Rate limiting: global fixed window per user/IP (default 100/min) and a stricter
+  per-IP policy for credential endpoints (default 10/min), returning 429.
 
-Authorization shall use:
-
-* Role-based authorization.
-* Policy-based authorization.
-* Organization membership checks.
-* Project membership checks.
-* Resource-level authorization where required.
-
-Authorization must always be enforced by the backend.
+Authorization is layered — global Identity roles (`Admin`/`Manager`/`Developer`),
+organization roles (`Owner`/`Admin`/`Member`), team roles
+(`Lead`/`Developer`/`Viewer`) and project roles (`Manager`/`Developer`/`Viewer`),
+with organization owners/admins treated as project Managers. See
+[`user-roles.md`](user-roles.md). Backend checks are authoritative.
 
 ---
 
@@ -305,9 +311,11 @@ Logging should capture:
 * Unexpected exceptions.
 * External integration failures.
 
-Health checks shall monitor critical application dependencies.
-
-Production logs are structured application logs shipped to the host platform (Render); no external telemetry service is required.
+Health checks: `/health` is DB-free liveness; `/health/ready` runs the
+`ApplicationDbContext` check (tagged `ready`). In production, structured
+Serilog logs ship to the host platform (Render); no external telemetry service
+is required. Mutating requests are also written to the `AuditLogs` table via a
+background queue.
 
 ---
 
@@ -340,22 +348,17 @@ Frontend tests shall focus on important Angular services, components, and user i
 
 ## 15. Deployment Architecture
 
-The final application shall use:
+Production runs on free tiers (see [`runbooks/free-deployment.md`](runbooks/free-deployment.md)):
 
-* Docker.
-* Docker Compose.
-* GitHub Actions.
-* Neon PostgreSQL, Render, Vercel, Supabase Storage, and Upstash Redis.
-* Supabase Storage via its S3-compatible API.
-* Structured logs collected by the host platform (Render).
-
-The CI/CD pipeline shall:
-
-1. Restore dependencies.
-2. Build applications.
-3. Execute automated tests.
-4. Create deployment artifacts or container images.
-5. Deploy approved application versions.
+* Docker + Docker Compose for local development.
+* GitHub Actions CI (`.github/workflows/ci.yml`): backend format/build/test,
+  vulnerable-package and pending-EF-model checks; frontend audit/typecheck/test/
+  build; Docker image builds. **CI only — deployment is manual.**
+* Vercel (static Angular frontend) → Render (`devflow-api` + `devflow-admin`
+  Docker services from `render.yaml`) → Neon PostgreSQL, Supabase Storage
+  (S3-compatible) and optional Upstash Redis.
+* Structured Serilog logs shipped to the host platform (Render); `/health`
+  liveness (DB-free) and `/health/ready` database readiness.
 
 ---
 

@@ -7,7 +7,9 @@ Production target: **$0/month** using
 - Cache: Upstash Redis (optional; in-memory fallback)
 - Files: Supabase Storage via the S3-compatible API
 
-This runbook assumes the code from PR #3. Do not paste real secrets into Git.
+This runbook tracks Phase 18 in [`../../Dev_Roadmap.md`](../../Dev_Roadmap.md):
+the descriptors (`render.yaml`, `vercel.json`) are committed; provisioning and
+verification are still open. Do not paste real secrets into Git.
 
 ---
 
@@ -61,9 +63,12 @@ Admin uses its own cookie authentication and does not need storage, Redis, or CO
 |---|---|
 | `API_BASE_URL` | Build-time only: `https://<render-api-host>/api` (no trailing slash) |
 
-`vercel.json` runs `npm run build:vercel`, which stamps `API_BASE_URL` into
-`assets/runtime-config.js`. The default remains `/api` for Docker Compose and local development.
-Changing `API_BASE_URL` requires a new Vercel deployment/build.
+`vercel.json` (`buildCommand: npm ci && npm run build:vercel`,
+`outputDirectory: dist/devflow/browser`) runs `ng build` plus
+`scripts/inject-runtime-config.mjs`, which stamps `API_BASE_URL` into
+`assets/runtime-config.js` (loaded before the bundle; also served `no-cache`
+via `vercel.json` headers). The default remains `/api` for Docker Compose and
+local development. Changing `API_BASE_URL` requires a new Vercel deployment/build.
 
 ### Upstash Redis (optional)
 - Set `REDIS_CONNECTION_STRING` to the Upstash `rediss://...` URL on Render.

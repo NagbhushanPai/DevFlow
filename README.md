@@ -1,1359 +1,366 @@
-# DevFlow — Enterprise Project & Issue Management Platform
+ï»¿# DevFlow - Project & Issue Management Platform
 
-DevFlow is a full-stack enterprise project and issue management platform designed to help software teams manage organizations, teams, projects, tasks, bugs, sprints, and development workflows.
+DevFlow is a full-stack project and issue management application for software teams.
+It covers organizations, teams, projects, issues, comments, sprints, a Kanban board,
+real-time updates, notifications, and file attachments in one workspace.
 
-Inspired by tools such as Jira and GitHub Projects, DevFlow demonstrates the design, development, testing, deployment, and maintenance of a production-style application using the .NET and Angular ecosystem.
+It is built with **ASP.NET Core (.NET 10)** and **Angular 20**, following Clean
+Architecture, and deployed entirely on free-tier services. A separate legacy
+MVC/Razor admin module demonstrates older enterprise web technologies.
 
-The project focuses on enterprise software engineering concepts including Clean Architecture, RESTful APIs, role-based authorization, real-time communication, third-party integrations, automated testing, CI/CD, cloud deployment, monitoring, and performance optimization.
+| Frontend | Backend | Data & services |
+| --- | --- | --- |
+| Angular 20, TypeScript, RxJS | ASP.NET Core Web API, SignalR, MediatR, FluentValidation, Serilog | PostgreSQL (Neon in production), EF Core + Npgsql |
+| Standalone components, lazy routes, light/dark themes | ASP.NET Core Identity, JWT access tokens + rotating refresh cookies | Redis/Upstash cache with in-memory fallback |
+| `@microsoft/signalr` client | Swagger/OpenAPI (Development only) | Supabase Storage (S3-compatible) or local disk Â· SMTP email Â· GitHub API |
+
+**Start here:** [Quick start](#quick-start) Â· [Documentation](docs/index.md) Â·
+[Free-tier deployment runbook](docs/runbooks/free-deployment.md) Â·
+[Contributing](CONTRIBUTING.md)
 
 ---
 
-## Table of Contents
+## Table of contents
 
-- [Overview](#overview)
-- [Objectives](#objectives)
-- [Key Features](#key-features)
-- [Technology Stack](#technology-stack)
-- [System Architecture](#system-architecture)
-- [Solution Structure](#solution-structure)
-- [Core Modules](#core-modules)
-- [User Roles](#user-roles)
-- [Issue Workflow](#issue-workflow)
-- [Database Design](#database-design)
-- [API Design](#api-design)
-- [Authentication and Authorization](#authentication-and-authorization)
-- [Real-Time Communication](#real-time-communication)
-- [Third-Party Integrations](#third-party-integrations)
-- [Legacy Admin Module](#legacy-admin-module)
-- [Testing Strategy](#testing-strategy)
-- [Performance Optimization](#performance-optimization)
-- [Security](#security)
-- [CI/CD Pipeline](#cicd-pipeline)
-- [Free Deployment](#free-deployment)
-- [Development Roadmap](#development-roadmap)
-- [Getting Started](#getting-started)
-- [Environment Configuration](#environment-configuration)
-- [Running the Application](#running-the-application)
-- [API Documentation](#api-documentation)
-- [Project Status](#project-status)
-- [Future Improvements](#future-improvements)
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Roles and permissions](#roles-and-permissions)
+- [Issue workflow](#issue-workflow)
+- [Quick start](#quick-start)
+- [Run from source](#run-from-source)
+- [Configuration](#configuration)
+- [Deployment (free tier)](#deployment-free-tier)
+- [Testing](#testing)
+- [API](#api)
+- [Project status and roadmap](#project-status-and-roadmap)
 - [Contributing](#contributing)
 - [License](#license)
 
 ---
 
-# Overview
+# Features
 
-DevFlow provides development teams with a centralized platform for managing software projects and development workflows.
-
-Users can create organizations, manage teams, create projects, track issues and bugs, assign work, organize sprints, collaborate through comments, receive real-time updates, upload attachments, and monitor project progress.
-
-The application is being developed using a modern enterprise technology stack centered around ASP.NET Core, Angular, PostgreSQL (Neon), and free-tier cloud services, and automated DevOps workflows.
+- **Authentication and sessions** - registration and login with ASP.NET Core Identity;
+  short-lived JWT access tokens (15 minutes by default, kept in memory by the SPA) and
+  rotating, hashed refresh tokens in an `HttpOnly` cookie. Accounts lock for 15 minutes
+  after five failed sign-in attempts.
+- **Organizations and teams** - multi-tenant workspaces with members and roles.
+- **Projects** - search, status filtering, sorting and pagination; member and team
+  assignment; an optional linked GitHub repository with a live summary.
+- **Issues** - Tasks, Bugs and Stories with priority, assignee, due date (via the API),
+  sprint membership, comments, attachments and per-field change history. Issue numbers
+  are sequential per project (`WEB-42`) and allocated safely under concurrency.
+- **Kanban board and sprints** - drag-and-drop status changes, sprint planning,
+  backlog assignment, start/complete lifecycle (at most one active sprint per project).
+- **Real-time collaboration** - SignalR events for issue create/update/delete, comments
+  and notifications; the header shows connection status and auto-reconnects.
+- **Notifications and email** - in-app notifications are persisted, pushed in real time,
+  and queued for SMTP delivery in the background (no-op when SMTP is not configured).
+- **Attachments** - private files stored in Supabase Storage via its S3-compatible API,
+  or on local disk in development. Allow-listed types only, 25 MB maximum, served
+  through the API to project members.
+- **Dashboard and themes** - workspace overview (active projects, organizations, unread
+  notifications, recent activity) and accessible light/dark themes that follow the OS
+  preference, can be toggled in the header, and persist in `localStorage`.
+- **Admin portal** - a separate ASP.NET Core MVC/Razor module (jQuery + AJAX) restricted
+  to the global `Admin` role, with platform counts and recent audit activity.
+- **Audit logging** - mutating requests are recorded asynchronously with user, path,
+  status code, IP, user agent and trace ID.
 
 ---
 
-# Objectives
+# Roles and permissions
 
-The primary objectives of DevFlow are to:
+Authorization is enforced by the backend; the Angular UI only mirrors it for display.
+See [`docs/user-roles.md`](docs/user-roles.md) for the full model.
 
-- Build a scalable full-stack application using ASP.NET Core and Angular.
-- Design RESTful APIs following industry best practices.
-- Implement Clean Architecture and SOLID principles.
-- Build secure authentication and authorization mechanisms.
-- Implement multi-tenant organization-based data isolation.
-- Integrate third-party APIs and cloud services.
-- Implement real-time communication using SignalR.
-- Apply automated testing strategies.
-- Implement performance optimization techniques.
-- Build automated CI/CD pipelines.
-- Deploy the application on free-tier cloud services and monitor it through platform logs and health endpoints.
-- Demonstrate the complete software development lifecycle.
+| Level | Roles | Notes |
+| --- | --- | --- |
+| Global (Identity) | `Admin`, `Manager`, `Developer` | Seeded on startup. Only `Admin` can open the Admin portal. |
+| Organization member | `Owner`, `Admin`, `Member` | Only the owner manages members, assigns the `Owner` role, or deletes the organization. |
+| Team member | `Lead`, `Developer`, `Viewer` | Team members must already belong to the organization. |
+| Project member | `Manager`, `Developer`, `Viewer` | Organization owners/admins act as project Managers even without membership. |
+
+## Issue workflow
+
+`Backlog -> To Do -> In Progress -> In Review -> Done`, plus `Cancelled`.
+Every tracked field change is written to the issue history.
 
 ---
 
-# Key Features
+# Technology stack
 
-## Authentication and Authorization
+| Area | Choices |
+| --- | --- |
+| Frontend | Angular 20 (standalone components), TypeScript, Angular Router, Reactive Forms, RxJS, `@microsoft/signalr`, native HTML5 drag-and-drop, plain CSS design tokens |
+| Backend | ASP.NET Core Web API (.NET 10), MediatR, FluentValidation, Serilog, SignalR, Swagger/OpenAPI (Development only) |
+| Identity | ASP.NET Core Identity (`ApplicationUser : IdentityUser<Guid>`), JWT bearer, rotating refresh-token cookies |
+| Database | PostgreSQL via EF Core + Npgsql (Neon in production, local Postgres in Docker) |
+| Cache | Redis via `StackExchangeRedis` (Upstash `rediss://` in production) or distributed in-memory cache |
+| Storage | Supabase Storage via the S3-compatible API (`AWSSDK.S3`), local-disk fallback for development |
+| Email / GitHub | MailKit SMTP behind a bounded background queue Â· GitHub REST API with standard resilience handler |
+| Tests | xUnit + Moq (backend unit), ASP.NET Core integration tests, Vitest via Angular's test builder (frontend) |
+| DevOps | Docker + Docker Compose, GitHub Actions CI, Render Blueprint (`render.yaml`), Vercel (`vercel.json`) |
+| Legacy admin | ASP.NET Core MVC, Razor Views, jQuery, AJAX |
 
-- User registration
-- User login
-- JWT-based authentication
-- Secure password hashing
-- Role-based authorization
-- Protected API endpoints
-- Token validation and expiration handling
+---
 
-## Organization Management
+# Architecture
 
-- Create organizations
-- Update organization information
-- Add organization members
-- Remove organization members
-- Manage member roles
-- Organization-level data isolation
-
-## Team Management
-
-- Create development teams
-- Add team members
-- Remove team members
-- Assign users to teams
-- Manage team membership
-
-## Project Management
-
-- Create projects
-- Update projects
-- Archive projects
-- Manage project members
-- Assign teams to projects
-- View project activity
-
-## Issue and Bug Tracking
-
-Users can create and manage different types of work items.
-
-Supported issue types include:
-
-- Task
-- Bug
-- Story
-- Improvement
-
-Each issue can contain:
-
-- Title
-- Description
-- Issue type
-- Priority
-- Status
-- Assignee
-- Reporter
-- Due date
-- Sprint
-- Comments
-- Attachments
-- Activity history
-
-## Kanban Board
-
-The Kanban board provides a visual representation of the development workflow.
-
-Default columns:
+DevFlow follows Clean Architecture: dependencies point inward, and the API layer
+stays thin. See [`docs/architecture.md`](docs/architecture.md) for details.
 
 ```text
-Backlog
-   ?
-To Do
-   ?
-In Progress
-   ?
-In Review
-   ?
-Done
+Angular 20 SPA (Vercel, or nginx in Docker Compose)
+        |  HTTPS / REST + SignalR (/hubs/issues, ?access_token=...)
+        v
+DevFlow.API  - controllers, IssueHub, middleware, rate limiting, CORS, Swagger (dev)
+        |
+        v
+DevFlow.Application - MediatR commands, management services, authorization, DTOs
+        ^               (depends only on Domain)
+DevFlow.Domain - entities & enums (no EF Core, no HTTP)
+        ^
+DevFlow.Infrastructure - EF Core/Postgres - Identity/JWT - Redis/in-memory cache
+                         S3 (Supabase) or local disk - SMTP queue - GitHub - audit queue
+
+DevFlow.Admin (separate MVC app) reads the same database via Infrastructure
 ```
 
-Features include:
-
-- Drag-and-drop issue movement
-- Issue cards
-- Status updates
-- Assignee filtering
-- Priority filtering
-- Real-time updates
-
-## Sprint Management
-
-- Create sprints
-- Define sprint goals
-- Add issues to sprint backlog
-- Remove issues from sprints
-- Start sprints
-- Complete sprints
-- Track active sprints
-- View completed sprint history
-
-## Collaboration
-
-- Issue comments
-- Activity history
-- Real-time updates
-- User notifications
-- Email notifications
-
-## Search and Filtering
-
-- Search issues
-- Filter by status
-- Filter by priority
-- Filter by assignee
-- Filter by issue type
-- Sort results
-- Server-side pagination
-
-## File Management
-
-- Upload issue attachments
-- Store files using Supabase Storage via its S3-compatible API
-- Download attachments
-- Delete attachments
-- Validate file size and type
-
-## Dashboard and Analytics
-
-The dashboard will provide information such as:
-
-- Total projects
-- Active projects
-- Total issues
-- Open issues
-- Completed issues
-- Issues by status
-- Issues by priority
-- Sprint progress
-- Team activity
-
-## Audit Logging
-
-Important system actions will be recorded, including:
-
-- User creation
-- Organization changes
-- Team changes
-- Project creation
-- Issue creation
-- Issue assignment
-- Issue status changes
-- Sprint lifecycle changes
-
----
-
-# Technology Stack
-
-## Frontend
-
-- Angular 20
-- TypeScript
-- HTML5
-- CSS / SCSS
-- Angular Router
-- Angular Reactive Forms
-- Angular HTTP Client
-- Native drag-and-drop Kanban interactions
-- RxJS
-
-## Backend
-
-- C#
-- ASP.NET Core Web API
-- Entity Framework Core
-- ASP.NET Core Identity
-- SignalR
-- FluentValidation
-- Swagger / OpenAPI
-
-## Database
-
-- PostgreSQL (Neon)
-
-## Caching
-
-- Redis
-- ASP.NET Core In-Memory Cache
-
-## Testing
-
-### Backend
-
-- xUnit
-- Moq
-- ASP.NET Core Integration Testing
-
-### Frontend
-
-- Vitest through Angular's unit-test builder
-
-## Cloud (free tier)
-
-- Neon PostgreSQL
-- Render (API and Admin containers)
-- Neon PostgreSQL
-- Supabase Storage via its S3-compatible API
-- Render platform logs
-
-## DevOps
-
-- Git
-- GitHub
-- GitHub Actions
-- Docker
-- Docker Compose
-
-## Legacy Technologies
-
-- ASP.NET Core MVC
-- Razor Views
-- jQuery
-- AJAX
-
----
-
-# System Architecture
-
-DevFlow follows a layered Clean Architecture approach.
-
-```text
-                         +----------------------+
-                         ¦     Angular 20       ¦
-                         ¦       Frontend       ¦
-                         +----------------------+
-                                     ¦
-                                  HTTPS
-                                     ¦
-                                     ?
-                         +----------------------+
-                         ¦   ASP.NET Core API   ¦
-                         ¦ Controllers / Hubs   ¦
-                         +----------------------+
-                                     ¦
-                                     ?
-                         +----------------------+
-                         ¦ Application Layer    ¦
-                         ¦ Use Cases / Services ¦
-                         ¦ Validation           ¦
-                         +----------------------+
-                                     ¦
-                                     ?
-                         +----------------------+
-                         ¦    Domain Layer      ¦
-                         ¦ Entities             ¦
-                         ¦ Business Rules       ¦
-                         +----------------------+
-
-                                     ?
-                                     ¦
-
-                         +----------------------+
-                         ¦ Infrastructure Layer ¦
-                         ¦ EF Core              ¦
-                         ¦ PostgreSQL           ¦
-                         ¦ Supabase Storage        ¦
-                         ¦ Email Services       ¦
-                         ¦ Caching              ¦
-                         +----------------------+
-```
-
----
-
-# Solution Structure
+# Repository layout
 
 ```text
 DevFlow/
-¦
-+-- backend/
-¦   ¦
-¦   +-- src/
-¦   ¦   ¦
-¦   ¦   +-- DevFlow.API/
-¦   ¦   ¦
-¦   ¦   +-- DevFlow.Application/
-¦   ¦   ¦
-¦   ¦   +-- DevFlow.Domain/
-¦   ¦   ¦
-¦   ¦   +-- DevFlow.Infrastructure/
-¦   ¦
-¦   +-- tests/
-¦       ¦
-¦       +-- DevFlow.UnitTests/
-¦       ¦
-¦       +-- DevFlow.IntegrationTests/
-¦
-+-- frontend/
-¦   ¦
-¦   +-- src/
-¦   +-- Dockerfile
-¦   +-- nginx.conf
-¦
-+-- backend/src/DevFlow.Admin/
-¦
-+-- docs/
-¦   ¦
-¦   +-- architecture/
-¦   +-- database/
-¦   +-- api/
-¦
-+-- .github/
-¦   ¦
-¦   +-- workflows/ci.yml
-¦
-+-- docker-compose.yml
-¦
-+-- .gitignore
-¦
-+-- LICENSE
-¦
-+-- README.md
+|-- backend/
+|   |-- src/
+|   |   |-- DevFlow.Domain/          entities & enums
+|   |   |-- DevFlow.Application/     use cases, services, authorization
+|   |   |-- DevFlow.Infrastructure/  EF Core, Identity, storage, email, GitHub
+|   |   |-- DevFlow.API/             REST API + SignalR hub
+|   |   `-- DevFlow.Admin/           legacy MVC admin portal
+|   |-- tests/
+|   |   |-- DevFlow.UnitTests/
+|   |   `-- DevFlow.IntegrationTests/
+|   |-- DevFlow.slnx
+|   |-- Dockerfile                   API (also used with PROJECT=DevFlow.Admin)
+|   `-- Dockerfile.admin             Admin image for Render
+|-- frontend/                        Angular 20 SPA (nginx for local Docker)
+|-- docs/                            see docs/index.md
+|-- .github/workflows/ci.yml         CI: backend + frontend + docker builds
+|-- docker-compose.yml               local demo stack
+|-- render.yaml / vercel.json        free-tier deployment descriptors
+|-- .env.example                     local stack variables (copy to .env)
+|-- LICENSE / CONTRIBUTING.md / Dev_Roadmap.md
+`-- README.md
 ```
 
 ---
 
-# Clean Architecture
+# Quick start
 
-The backend follows Clean Architecture principles.
-
-## Domain Layer
-
-Contains the core business logic.
-
-Responsibilities:
-
-- Domain entities
-- Value objects
-- Enums
-- Domain exceptions
-- Core business rules
-
-The Domain layer does not depend on any other project.
-
-## Application Layer
-
-Contains application-specific business logic.
-
-Responsibilities:
-
-- Use cases
-- DTOs
-- Interfaces
-- Validation
-- Service abstractions
-- Commands and queries
-
-The Application layer depends only on the Domain layer.
-
-## Infrastructure Layer
-
-Contains implementations of external services.
-
-Responsibilities:
-
-- Entity Framework Core
-- PostgreSQL (Neon)
-- Repository implementations
-- Supabase Storage via its S3-compatible API
-- Email services
-- Redis
-- External APIs
-
-The Infrastructure layer depends on the Application and Domain layers.
-
-## API Layer
-
-The entry point of the backend application.
-
-Responsibilities:
-
-- Controllers
-- Middleware
-- Dependency injection configuration
-- Authentication configuration
-- Swagger configuration
-- SignalR hubs
-- HTTP request and response handling
-
----
-
-# Core Modules
-
-DevFlow consists of the following modules:
-
-```text
-Authentication
-      ¦
-      ?
-Organization Management
-      ¦
-      ?
-Team Management
-      ¦
-      ?
-Project Management
-      ¦
-      ?
-Issue Management
-      ¦
-      +--------------+
-      ?              ?
-Sprint Management   Kanban Board
-      ¦              ¦
-      +--------------+
-             ?
-       Collaboration
-             ¦
-             ?
-        Notifications
-             ¦
-             ?
-     Dashboard & Analytics
-```
-
----
-
-# User Roles
-
-DevFlow initially supports three application roles.
-
-## Admin
-
-Responsibilities:
-
-- Manage organizations
-- Manage organization members
-- Manage teams
-- Manage projects
-- Access administrative reports
-- View audit logs
-
-## Manager
-
-Responsibilities:
-
-- Manage projects
-- Manage project members
-- Create and manage sprints
-- Create and assign issues
-- Monitor project progress
-
-## Developer
-
-Responsibilities:
-
-- View assigned projects
-- View issues
-- Update assigned issues
-- Change issue status
-- Add comments
-- Upload attachments
-
-Authorization is enforced on both the frontend and backend.
-
-Backend authorization remains the primary security mechanism.
-
----
-
-# Issue Workflow
-
-The default issue lifecycle is:
-
-```text
-Backlog
-   ¦
-   ?
-To Do
-   ¦
-   ?
-In Progress
-   ¦
-   ?
-In Review
-   ¦
-   ?
-Done
-```
-
-Every status change is recorded in the activity history.
-
----
-
-# Database Design
-
-The primary entities include:
-
-```text
-User
-
-Organization
-OrganizationMember
-
-Team
-TeamMember
-
-Project
-ProjectMember
-
-Issue
-IssueComment
-
-Sprint
-
-Attachment
-
-Notification
-
-ActivityLog
-
-AuditLog
-```
-
-Example relationships:
-
-```text
-Organization
-    ¦
-    +-- OrganizationMembers
-    ¦
-    +-- Teams
-    ¦
-    +-- Projects
-
-Project
-    ¦
-    +-- ProjectMembers
-    ¦
-    +-- Issues
-    ¦
-    +-- Sprints
-
-Issue
-    ¦
-    +-- Comments
-    ¦
-    +-- Attachments
-    ¦
-    +-- ActivityLogs
-```
-
-A complete Entity Relationship Diagram will be maintained inside:
-
-```text
-docs/database/
-```
-
----
-
-# API Design
-
-DevFlow exposes RESTful APIs.
-
-Example endpoints:
-
-## Authentication
-
-```text
-POST /api/auth/register
-
-POST /api/auth/login
-
-POST /api/auth/refresh   (uses the HttpOnly refresh cookie; rotates it)
-
-POST /api/auth/logout    (revokes the refresh token)
-```
-
-Access tokens are short-lived (15 minutes) and returned in the response body; the SPA keeps
-them in memory only. Refresh tokens are opaque, stored hashed, sent as an
-`HttpOnly; SameSite=Strict; Path=/api/auth` cookie, rotated on every use, and replaying a
-rotated token revokes all of that user's sessions. Accounts lock for 15 minutes after five
-failed sign-in attempts.
-
-## Organizations
-
-```text
-GET    /api/organizations
-
-GET    /api/organizations/{id}
-
-POST   /api/organizations
-
-PUT    /api/organizations/{id}
-
-DELETE /api/organizations/{id}
-```
-
-## Teams
-
-```text
-GET    /api/organizations/{organizationId}/teams
-
-POST   /api/organizations/{organizationId}/teams
-
-PUT    /api/teams/{id}
-
-DELETE /api/teams/{id}
-```
-
-## Projects
-
-```text
-GET    /api/projects
-
-GET    /api/projects/{id}
-
-POST   /api/projects
-
-PUT    /api/projects/{id}
-
-DELETE /api/projects/{id}
-```
-
-## Issues
-
-```text
-GET    /api/projects/{projectId}/issues
-
-GET    /api/issues/{id}
-
-POST   /api/projects/{projectId}/issues
-
-PUT    /api/issues/{id}
-
-DELETE /api/issues/{id}
-```
-
-## Comments
-
-```text
-GET  /api/issues/{issueId}/comments
-
-POST /api/issues/{issueId}/comments
-```
-
-## Sprints
-
-```text
-GET  /api/projects/{projectId}/sprints
-
-POST /api/projects/{projectId}/sprints
-
-POST /api/sprints/{id}/start
-
-POST /api/sprints/{id}/complete
-```
-
----
-
-# Authentication and Authorization
-
-DevFlow uses JWT-based authentication.
-
-Authentication flow:
-
-```text
-User
-  ¦
-  ?
-Login Request
-  ¦
-  ?
-Validate Credentials
-  ¦
-  ?
-Generate JWT
-  ¦
-  ?
-Return Access Token
-  ¦
-  ?
-Angular Stores Authentication State
-  ¦
-  ?
-HTTP Interceptor Adds Token
-  ¦
-  ?
-Backend Validates JWT
-  ¦
-  ?
-Authorization Policies Applied
-```
-
-Security considerations include:
-
-- Secure password hashing
-- JWT expiration
-- Role-based authorization
-- Resource-based authorization
-- Organization-level data isolation
-- Secure secret management
-
----
-
-# Real-Time Communication
-
-SignalR will provide real-time communication between the backend and frontend.
-
-Use cases include:
-
-- Real-time issue status updates
-- New issue notifications
-- Real-time comments
-- Assignment notifications
-- Kanban board synchronization
-
----
-
-# Third-Party Integrations
-
-DevFlow will integrate with external services.
-
-## Supabase Storage via its S3-compatible API
-
-Used for:
-
-- Issue attachments
-- Project documents
-- File storage
-
-## Email Service
-
-Used for:
-
-- User invitations
-- Issue assignment notifications
-- Sprint notifications
-
-## GitHub Integration
-
-Potential capabilities include:
-
-- Link repositories to projects
-- Display repository information
-- Associate pull requests with issues
-
----
-
-# Legacy Admin Module
-
-To demonstrate experience with legacy enterprise technologies, DevFlow includes a separate administrative reporting module.
-
-Technology stack:
-
-```text
-ASP.NET Core MVC
-
-Razor Views
-
-jQuery
-
-AJAX
-```
-
-Features include:
-
-- User statistics
-- Organization statistics
-- Project reports
-- Issue reports
-- System activity reports
-
-The jQuery module communicates with backend APIs using AJAX.
-
----
-
-# Testing Strategy
-
-DevFlow follows a multi-level testing strategy.
-
-## Unit Testing
-
-Used for:
-
-- Business logic
-- Application services
-- Validation
-- Authorization rules
-- Sprint lifecycle logic
-
-## Integration Testing
-
-Used for:
-
-- Authentication APIs
-- Organization APIs
-- Project APIs
-- Issue APIs
-- Database operations
-- Authorization
-
-## Frontend Testing
-
-Used for:
-
-- Angular components
-- Angular services
-- Route guards
-- Forms
-
-Run the frontend tests with:
+**Prerequisites:** Docker Desktop (with Compose v2). For running from source you also
+need the .NET 10 SDK and Node.js 22 â€” see [Run from source](#run-from-source).
 
 ```bash
-cd frontend
-npm test
+cp .env.example .env        # fill in every value; the JWT secret must be â‰¥ 32 characters
+docker compose up -d --build
 ```
 
-The current suite covers the authentication guard, authentication service,
-and dashboard component. Backend tests can be run from the repository root with:
+Then open:
+
+| What | URL |
+| --- | --- |
+| Web app | http://localhost:4200 (`DEVFLOW_WEB_PORT` to override) |
+| API health | http://localhost:8080/health |
+| API readiness (checks the DB) | http://localhost:8080/health/ready |
+| Admin portal (global `Admin` role only) | http://localhost:8081 |
+| Swagger (only when `ASPNETCORE_ENVIRONMENT=Development`) | http://localhost:8080/swagger |
+
+The stack starts `db` â†’ one-shot `migrate` (EF migrations + seeding) â†’ `api`/`admin` â†’
+`frontend`. The API does not migrate on boot by default, which keeps multi-replica
+deploys safe. Stop it with `docker compose down` (`-v` also deletes the local
+PostgreSQL volume and uploaded files).
+
+With `DEVFLOW_SEED_DEMO_DATA=true` the seeder (`DatabaseInitializer`) creates demo
+users, the **Acme Software** organization, the **Platform** team, the **DevFlow Web**
+project, an active **Sprint 1** and six issues. Seeding is skipped once the demo admin
+exists; keep it `false` outside local demos. Demo credentials are documented only in
+the (git-ignored) local `HOW_TO_RUN.md` guide â€” never commit them here.
+
+# Run from source
 
 ```bash
-dotnet test backend/DevFlow.slnx
-```
-
----
-
-# Performance Optimization
-
-Performance techniques include:
-
-- Asynchronous API operations
-- Server-side pagination
-- Database indexing
-- Optimized Entity Framework queries
-- Projection using DTOs
-- Redis caching
-- In-memory caching
-- Response compression (planned)
-
-Database indexes, DTO projections, server-side pagination, and Redis/distributed
-caching are implemented. Query-plan benchmarking and broader cache coverage remain
-future work.
-
----
-
-# Security
-
-Security practices include:
-
-- JWT authentication
-- Secure password hashing
-- Role-based authorization
-- Resource-based authorization
-- Input validation
-- HTTPS
-- Rate limiting
-- Secure HTTP headers
-- Secret management
-- File upload validation
-- SQL injection protection through EF Core
-- Cross-Origin Resource Sharing configuration
-
----
-
-# Error Handling and Logging
-
-DevFlow uses centralized error handling.
-
-Features include:
-
-- Global exception middleware
-- Standardized API error responses
-- Structured logging
-- Request tracing
-- Health checks
-
-Example error response:
-
-```json
-{
-  "status": 404,
-  "title": "Resource Not Found",
-  "detail": "The requested project could not be found.",
-  "traceId": "request-trace-id"
-}
-```
-
----
-
-# Continuous Integration
-
-The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `main`
-and pull requests. It restores, builds, and tests the backend, then installs
-frontend dependencies, runs Angular tests, and builds the production frontend.
-
-The workflow provides continuous integration only. Production deployment is manual
-through the Render and Vercel dashboards; see `docs/runbooks/free-deployment.md`.
-
-```text
-Developer Push
-      ¦
-      ?
-Pull Request
-      ¦
-      ?
-Restore Dependencies
-      ¦
-      ?
-Build ASP.NET Core
-      ¦
-      ?
-Run Backend Tests
-      ¦
-      ?
-Install Angular Dependencies
-      ¦
-      ?
-Build Angular Application
-      ¦
-      ?
-Run Frontend Tests
-      ¦
-      ?
-CI result
-```
-
----
-
-# Free Deployment
-
-Production runs entirely on free tiers with no paid cloud dependency:
-
-```text
-Angular Frontend (Vercel)
-        ¦
-        ¦ HTTPS / REST / SignalR (access_token)
-        ?
-ASP.NET Core API + Admin (Render Docker web services)
-        ¦
-        +---------------------------------+
-        ?              ?                  ?
-Neon PostgreSQL   Supabase Storage     Upstash Redis (optional)
-```
-
-Services used:
-
-- Vercel — static Angular frontend
-- Render — API and Admin Docker web services (free plan, `$PORT`, `/health`)
-- Neon — PostgreSQL database (pooled runtime endpoint; direct endpoint for migrations)
-- Supabase Storage — private S3-compatible attachment storage
-- Upstash Redis — optional TLS cache; unset falls back to in-memory cache
-
-See `docs/runbooks/free-deployment.md` for environment variables, deploy order,
-Neon migration commands, cold-start caveats, and rollback.
-
----
-
-
-
----
-
-# Getting Started
-
-## Run a local demo with Docker
-
-The repository includes a complete Docker Compose demo stack: Angular (nginx), the
-ASP.NET Core API, the Admin portal, PostgreSQL, optional Redis, and local-disk attachment
-storage. A one-shot `migrate` service applies EF Core migrations and seeds data before
-the API starts, so the API itself never migrates on boot by default.
-
-1. Copy `.env.example` to `.env` and fill in every value. The JWT secret must be at least
-   32 characters (the API refuses to start otherwise).
-2. Start the stack:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-3. Open [http://localhost:4200](http://localhost:4200). The API health endpoint is
-   [http://localhost:8080/health](http://localhost:8080/health) and the Admin portal is
-   [http://localhost:8081](http://localhost:8081) (global `Admin` role only). Swagger is
-   available at `/swagger` when `ASPNETCORE_ENVIRONMENT=Development`.
-
-With `DEVFLOW_SEED_DEMO_DATA=true` the seeder creates demo users, an organization, a
-project, a sprint and issues (see `DatabaseInitializer` in
-`backend/src/DevFlow.Infrastructure/Persistence`). A more detailed local guide with the
-demo credentials is kept in an untracked `HOW_TO_RUN.md`. The frontend container proxies
-`/api` and `/hubs` to the API, so the browser only needs the frontend URL.
-
-Stop the stack with:
-
-```bash
-docker compose down
-```
-
-Add `-v` only when you intentionally want to delete the local PostgreSQL data and uploaded files.
-
-## Prerequisites
-
-Install the following tools:
-
-- .NET SDK
-- Node.js
-- Angular CLI
-- PostgreSQL (Neon)
-- Git
-- Docker Desktop
-- Visual Studio or Visual Studio Code
-
----
-
-# Clone the Repository
-
-```bash
-git clone <repository-url>
-
-cd DevFlow
-```
-
----
-
-# Backend Setup
-
-Navigate to the backend directory:
-
-```bash
-cd backend
-```
-
-Restore dependencies:
-
-```bash
-dotnet restore
-```
-
-Start PostgreSQL (and optionally Redis) bound to 127.0.0.1:
-
-```bash
+# 1 â€” infrastructure only (Postgres; add --profile redis for Redis)
 docker compose up -d db
 docker compose --profile redis up -d redis
-```
 
-Configure secrets with `dotnet user-secrets` in `src/DevFlow.API` (PostgreSQL connection
-string and `JwtSettings:Secret`), and set `Database:ApplyMigrations=true` /
-`Seed:DemoData=true` for local development. Local attachment storage uses disk by default;
-set `Storage__LocalPath` only if you need a non-default folder. Then run:
+# 2 â€” configure secrets OUTSIDE the repo, in backend/src/DevFlow.API
+cd backend/src/DevFlow.API
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=DevFlowDb;Username=postgres;Password=<DEVFLOW_PG_PASSWORD>"
+dotnet user-secrets set "JwtSettings:Secret" "<at least 32 random characters>"
+dotnet user-secrets set "Database:ApplyMigrations" "true"
+dotnet user-secrets set "Seed:DemoData" "true"
+# optional: dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379,password=<...>"
 
-```bash
-dotnet run --project src/DevFlow.API --launch-profile http
-```
+# 3 â€” run the API on http://localhost:8080 (Swagger at /swagger)
+dotnet run --project backend/src/DevFlow.API --launch-profile http
 
-To migrate without starting the web server (as the Compose `migrate` job does):
-
-```bash
-dotnet run --project src/DevFlow.API -- --migrate
-```
-
----
-
-# Frontend Setup
-
-Navigate to the Angular application:
-
-```bash
+# 4 â€” in another terminal, run the frontend (dev server proxies /api and /hubs to :8080)
 cd frontend
-```
-
-Install dependencies:
-
-```bash
 npm ci
+npm start          # http://localhost:4200
 ```
 
-Run the development server:
+Local-disk storage is the default (`Storage__LocalPath`, or `./data/attachments`);
+set the `STORAGE_*` variables to use Supabase S3 instead. To migrate without starting
+the web server â€” as the Compose `migrate` service does â€” run
+`dotnet run --project src/DevFlow.API -- --migrate`.
 
-```bash
-npm start
-```
+---
+# Configuration
 
-The frontend will run using the URL displayed by the Angular CLI.
+Configuration follows ASP.NET Core conventions: `appsettings.json` provides safe
+defaults, while secrets come from user-secrets locally or from the hosting
+platform in production. Never commit real values.
+
+| Variable | Purpose | Notes |
+| --- | --- | --- |
+| `ConnectionStrings__DefaultConnection` | PostgreSQL connection string | Neon pooled endpoint in production; direct endpoint for migrations |
+| `ConnectionStrings__Redis` / `REDIS_CONNECTION_STRING` | Redis cache | `REDIS_CONNECTION_STRING` (Upstash `rediss://â€¦`) wins; unset = in-memory cache |
+| `JwtSettings__Secret` | JWT signing key | Must be at least 32 UTF-8 bytes â€” the API refuses to start otherwise |
+| `JwtSettings__Issuer` / `JwtSettings__Audience` | Token validation | Defaults: `DevFlow` / `DevFlow` |
+| `JwtSettings__ExpirationInMinutes` | Access-token lifetime | Default 15 |
+| `JwtSettings__RefreshTokenExpirationInDays` | Refresh-token lifetime | Default 7 |
+| `Database__ApplyMigrations` (or `RUN_MIGRATIONS`) | Migrate on startup | Prefer the one-shot `--migrate` job (see below) |
+| `Seed__DemoData` | Seed demo users/data | Local demos only; keep `false` in production |
+| `HttpsRedirection__Enabled` | HTTPS redirection | `false` in containers (TLS terminated by the platform) |
+| `ForwardedHeaders__Enabled` | Trust `X-Forwarded-For/-Proto` | Enable only behind a trusted proxy/load balancer |
+| `RateLimiting__PermitLimitPerMinute` | Global rate limit | Default 100 per user/IP per minute |
+| `RateLimiting__AuthPermitLimitPerMinute` | Login/register rate limit | Default 10 per IP per minute |
+| `CORS_ALLOWED_ORIGINS` | Allowed browser origins | Comma-separated; wins over `Cors:AllowedOrigins` |
+| `Cookies__CrossSite` | Cross-site refresh cookie | `true` for Vercel â†’ Render (`SameSite=None; Secure` + CSRF header) |
+| `Storage__*` / `STORAGE_*` | Attachment storage | Set endpoint/keys/bucket/region for Supabase S3; empty endpoint = local disk |
+| `EmailSettings__*` | SMTP delivery | Empty host = emails are logged and skipped |
+| `GitHub__Token` | GitHub API token | Optional; enables higher rate limits for repository summaries |
+
+For the Docker Compose stack, copy `.env.example` to `.env` and set
+`DEVFLOW_PG_PASSWORD`, `DEVFLOW_REDIS_PASSWORD`, `DEVFLOW_JWT_SECRET`,
+`DEVFLOW_SEED_DEMO_DATA`, optional `DEVFLOW_*_PORT` overrides, and the optional
+`STORAGE_*` values. Full tables live in
+[`docs/runbooks/free-deployment.md`](docs/runbooks/free-deployment.md).
 
 ---
 
-# Environment Configuration
+# Deployment (free tier)
 
-Sensitive configuration values should never be committed to source control.
-
-Example backend configuration:
+Production targets $0/month. The descriptors are committed; provisioning and
+verification are tracked as Phase 18 in [`Dev_Roadmap.md`](Dev_Roadmap.md).
 
 ```text
-ConnectionStrings__DefaultConnection
-ConnectionStrings__Redis (legacy/local) or REDIS_CONNECTION_STRING (Upstash)
-JwtSettings__Secret
-JwtSettings__Issuer
-JwtSettings__Audience
-JwtSettings__ExpirationInMinutes
-JwtSettings__RefreshTokenExpirationInDays
-Database__ApplyMigrations (or RUN_MIGRATIONS)
-Seed__DemoData
-HttpsRedirection__Enabled
-ForwardedHeaders__Enabled
-RateLimiting__PermitLimitPerMinute
-RateLimiting__AuthPermitLimitPerMinute
-CORS_ALLOWED_ORIGINS
-Cookies__CrossSite
-Storage__Endpoint
-Storage__AccessKey
-Storage__SecretKey
-Storage__Bucket
-Storage__Region
-Storage__LocalPath
-EmailSettings__Host
-EmailSettings__Port
-EmailSettings__Username
-EmailSettings__Password
-EmailSettings__FromAddress
-EmailSettings__FromName
-GitHub__Token
+Angular frontend (Vercel)
+        â”‚  HTTPS / REST + SignalR (?access_token=â€¦)
+        â–¼
+ASP.NET Core API + Admin (Render Docker web services, $PORT)
+        â”‚
+        â”œâ”€â”€ Neon PostgreSQL (pooled at runtime, direct for migrations)
+        â”œâ”€â”€ Supabase Storage â€” private bucket devflow-attachments
+        â””â”€â”€ Upstash Redis (optional; in-memory fallback otherwise)
 ```
 
-Use environment variables or platform secret settings. Never commit secrets.
+- **Vercel** â€” `vercel.json` runs `npm ci && npm run build:vercel` and publishes
+  `dist/devflow/browser` with SPA rewrites. `API_BASE_URL` is a *build-time*
+  variable stamped into `assets/runtime-config.js`; changing it needs a redeploy.
+- **Render** â€” `render.yaml` defines the `devflow-api` and `devflow-admin` Docker
+  services. `/health` is DB-free liveness; `/health/ready` checks the database.
+- **Migrations** â€” apply from a workstation with the Neon *direct* endpoint
+  (`dotnet ef database update â€¦`); do not run migrations from every replica.
+- **Caveats** â€” free services spin down when idle (cold starts), and there is no
+  SignalR backplane, so run a single API instance unless one is added.
+
+See the [runbook](docs/runbooks/free-deployment.md) for deploy order, variables,
+rollback, and the [cross-origin checklist](docs/runbooks/cross-origin-manual-checks.md).
 
 ---
 
-# Running with Docker
+# Testing
 
 ```bash
-docker compose up --build
+# Backend (unit + integration; integration tests need no database)
+dotnet test backend/DevFlow.slnx
+
+# Frontend
+dotnet format backend/DevFlow.slnx --verify-no-changes --exclude backend/src/DevFlow.Infrastructure/Persistence/Migrations
+cd frontend && npm ci && npm run typecheck && npm test && npm run build
 ```
 
-The Compose environment starts:
+Backend unit tests cover auth handlers, guards/sanitisation, storage and
+connection-string parsing. Integration tests exercise the HTTP endpoints
+(auth/refresh rotation and lockout, organizations/teams, projects, issues,
+sprints, attachments/GitHub, permissions and concurrency). Frontend specs cover
+the app shell/theme toggle, auth and credentials interceptors, core utilities,
+the dashboard and the Kanban board (including optimistic move rollback).
 
-- PostgreSQL on `127.0.0.1:5432` (override with `DEVFLOW_PG_PORT`)
-- Redis only with `--profile redis` on `127.0.0.1:6379` (override with `DEVFLOW_REDIS_PORT`)
-- `migrate` one-shot job (migrations + seeding)
-- ASP.NET Core API on port `8080`
-- Admin portal on port `8081`
-- Angular/Nginx frontend on port `4200` (local Compose only; production is Vercel)
-- Local attachment files in the `devflow-files` volume mounted at `/data/attachments`
-
-Redis is optional locally. Without it, the API uses ASP.NET Core distributed memory cache.
-
-Stop the services with:
-
-```bash
-docker compose down
-```
+CI (`.github/workflows/ci.yml`) runs on pushes to `main` and pull requests:
+backend format/build/test with coverage, vulnerable-package and pending-EF-model
+checks; frontend audit/typecheck/test/build; and Docker image builds. Deployment
+itself is manual via the Render/Vercel dashboards.
 
 ---
 
-# API Documentation
+# API
 
-Swagger/OpenAPI documentation will be available when the backend application is running.
+The full endpoint catalogue, auth model and SignalR events are documented in
+[`docs/api.md`](docs/api.md). In short:
 
-The exact local URL depends on the API launch configuration.
-
-Swagger provides:
-
-- API endpoint documentation
-- Request schemas
-- Response schemas
-- Authentication testing
-- Interactive API execution
-
----
-
-# Project Status
-
-**Current Status:** Functional MVP with active hardening and deployment preparation
-
-Implemented capabilities include:
-
-- Authentication and role/resource authorization
-- Organizations, teams, projects, issues, comments, and activity history
-- Sprints and Kanban board
-- SignalR realtime issue/comment/notification events
-- Supabase Storage via its S3-compatible API, email, and GitHub integrations
-- Redis-compatible distributed caching with local fallback
-- Rate limiting and persisted audit logging
-- Angular frontend tests and backend unit/integration tests
-- Docker and Docker Compose
-- GitHub Actions continuous integration
-- MVC/Razor legacy admin reporting module
-
-Remaining roadmap work includes:
-
-- Query-performance benchmarking and broader optimization coverage
-- Provisioning and verifying the free-tier production deployment (see `docs/runbooks/free-deployment.md`)
-- Additional frontend and integration coverage
-
-The project is under active development.
+- Swagger/OpenAPI at `/swagger` when running in Development; `/health` (liveness)
+  and `/health/ready` (database readiness) in every environment.
+- Access tokens are short-lived JWTs returned in the response body and kept in
+  memory by the SPA. Refresh tokens are opaque, stored hashed, rotated on every
+  use, and sent as the `devflow_refresh` cookie (`HttpOnly`, `Path=/api/auth`;
+  `SameSite=Strict`, or `None; Secure` with `Cookies__CrossSite=true`, when the
+  SPA is hosted cross-site â€” cookie-authenticated calls then also require the
+  `X-DevFlow-Client` header).
+- Errors use RFC 9457 Problem Details (`application/problem+json`) with a
+  `traceId`; rate-limit rejections return `429` Problem Details as well.
+- Realtime: hub `/hubs/issues` (`?access_token=â€¦`), events `issueCreated`,
+  `issueUpdated`, `issueDeleted`, `commentAdded`, `commentDeleted` and
+  `notificationCreated`, grouped per project (membership required to join).
 
 ---
 
-# Future Improvements
+# Project status and roadmap
 
-Potential future improvements include:
+**Status:** functional MVP under active hardening. The free-tier deployment is
+prepared (`render.yaml`, `vercel.json`, runbooks) and Phase 18 provisioning/
+verification remains open.
 
-- OAuth authentication
-- Microsoft authentication
-- GitHub authentication
-- Custom project workflows
-- Webhooks
-- Advanced analytics
-- Sprint velocity charts
-- Burndown charts
-- Issue dependencies
-- Project templates
-- Dark mode
-- Mobile responsive improvements
-- Kubernetes deployment
-- Microservice experimentation
+Implemented: authentication and authorization, organizations/teams/projects,
+issues/comments/history, sprints and Kanban, SignalR realtime, Supabase
+Storage, SMTP email, GitHub summaries, caching, rate limiting, audit logging,
+backend and frontend tests, Docker/Compose, GitHub Actions CI, light/dark
+themes, and the MVC legacy admin module.
+
+Remaining work is tracked in [`Dev_Roadmap.md`](Dev_Roadmap.md) â€” notably
+query-performance benchmarking, broader test coverage, and verifying the
+production deployment. Future ideas include OAuth/SSO sign-in, webhooks,
+custom workflows, advanced analytics (velocity/burndown), project templates,
+and Kubernetes deployment.
 
 ---
 
 # Contributing
 
-Contributions, issues, and feature requests are welcome.
-
-Development workflow:
-
-```text
-Create Issue
-    ?
-Create Feature Branch
-    ?
-Implement Changes
-    ?
-Write Tests
-    ?
-Create Pull Request
-    ?
-Code Review
-    ?
-Merge
-```
-
-Example branch naming conventions:
-
-```text
-feature/user-authentication
-
-feature/organization-management
-
-feature/issue-management
-
-fix/login-validation
-
-docs/update-architecture
-```
-
-Example commit conventions:
-
-```text
-feat: add user registration endpoint
-
-feat: implement issue assignment
-
-fix: resolve JWT expiration validation
-
-test: add organization integration tests
-
-docs: update project architecture
-```
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). In short: open an issue, branch as
+`feature/<short-desc>` or `fix/<short-desc>`, keep Clean Architecture layering,
+include tests, and run the backend/frontend checks above before opening a PR.
+Conventional commits are used (e.g. `feat: â€¦`, `fix: â€¦`, `docs: â€¦`).
 
 ---
 
 # License
 
-This project is licensed under the MIT License.
-
----
-
-# Author
-
-**Nagbhushan Pai**
-
-Software Engineer | Full-Stack Development | Machine Learning
-
----
-
-# Acknowledgements
-
-DevFlow is inspired by modern project management and software development platforms such as Jira and GitHub Projects.
-
-The project is being developed as a practical demonstration of enterprise full-stack software engineering using the .NET and Angular ecosystem.
+MIT â€” see [`LICENSE`](LICENSE). Built by Nagbhushan Pai as a production-style
+.NET + Angular reference implementation, inspired by tools such as Jira and
+GitHub Projects.
